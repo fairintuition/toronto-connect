@@ -5,6 +5,7 @@ import '../../src/theme/app_theme.dart';
 import '../../src/services/api_service.dart';
 import '../../src/services/location_service.dart';
 import '../models/models.dart';
+import 'sync_settings_sheet.dart';
 
 class EventsScreen extends StatefulWidget {
   const EventsScreen({super.key});
@@ -109,6 +110,21 @@ class _EventsScreenState extends State<EventsScreen> {
         backgroundColor: Colors.transparent,
         elevation: 0,
         centerTitle: false,
+        actions: [
+          IconButton(
+            icon: const Icon(Icons.sync),
+            tooltip: 'Cloud Sync Settings',
+            onPressed: () {
+              showSyncSettings(context, onSyncCompleted: () {
+                if (mounted) {
+                  setState(() {
+                    _eventsFuture = _apiService.fetchEvents();
+                  });
+                }
+              });
+            },
+          ),
+        ],
       ),
       body: Column(
         crossAxisAlignment: CrossAxisAlignment.start,

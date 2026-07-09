@@ -14,18 +14,73 @@ class ApiService {
   // Cache keys
   static const String _eventsCacheKey = 'cached_gta_events';
   static const String _staticCacheKey = 'cached_gta_static_registry';
+  static const String _lastEventsFetchKey = 'last_events_fetch_time';
+  static const String _lastStaticFetchKey = 'last_static_fetch_time';
+
+  // Get last sync time of either dataset (whichever was updated most recently)
+  Future<DateTime?> getLastSyncTime() async {
+    final prefs = await SharedPreferences.getInstance();
+    final eventsTimeStr = prefs.getString(_lastEventsFetchKey);
+    final staticTimeStr = prefs.getString(_lastStaticFetchKey);
+    
+    DateTime? eventsTime = eventsTimeStr != null ? DateTime.tryParse(eventsTimeStr) : null;
+    DateTime? staticTime = staticTimeStr != null ? DateTime.tryParse(staticTimeStr) : null;
+    
+    if (eventsTime != null && staticTime != null) {
+      return eventsTime.isAfter(staticTime) ? eventsTime : staticTime;
+    }
+    return eventsTime ?? staticTime;
+  }
+
+  // Force clean local cache
+  Future<void> clearCache() async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.remove(_eventsCacheKey);
+    await prefs.remove(_staticCacheKey);
+    await prefs.remove(_lastEventsFetchKey);
+    await prefs.remove(_lastStaticFetchKey);
+  }
+
+  // Check if a cache has expired (older than 1 hour)
+  Future<bool> _isCacheExpired(String cacheKey, String timestampKey) async {
+    final prefs = await SharedPreferences.getInstance();
+    final cachedData = prefs.getString(cacheKey);
+    if (cachedData == null) return true; // No cache exists
+
+    final lastFetchStr = prefs.getString(timestampKey);
+    if (lastFetchStr == null) return true; // No fetch time recorded
+
+    final lastFetch = DateTime.tryParse(lastFetchStr);
+    if (lastFetch == null) return true;
+
+    final difference = DateTime.now().difference(lastFetch);
+    return difference.inHours >= 1; // Expired if 1 hour has elapsed
+  }
 
   // Fetch events from OCI Object Storage
-  Future<List<Event>> fetchEvents() async {
+  Future<List<Event>> fetchEvents({bool forceRefresh = false}) async {
+    final prefs = await SharedPreferences.getInstance();
+    final expired = await _isCacheExpired(_eventsCacheKey, _lastEventsFetchKey);
+
+    if (!forceRefresh && !expired) {
+      final cachedData = prefs.getString(_eventsCacheKey);
+      if (cachedData != null) {
+        try {
+          final List<dynamic> data = json.decode(cachedData);
+          return data.map((item) => Event.fromJson(item)).toList();
+        } catch (_) {}
+      }
+    }
+
     try {
       final response = await http.get(Uri.parse(eventsParUrl)).timeout(const Duration(seconds: 10));
       
       if (response.statusCode == 200) {
         final List<dynamic> data = json.decode(utf8.decode(response.bodyBytes));
         
-        // Cache the successful response
-        final prefs = await SharedPreferences.getInstance();
+        // Cache response and update timestamp
         await prefs.setString(_eventsCacheKey, response.body);
+        await prefs.setString(_lastEventsFetchKey, DateTime.now().toIso8601String());
         
         return data.map((item) => Event.fromJson(item)).toList();
       } else {
@@ -54,16 +109,29 @@ class ApiService {
   }
 
   // Fetch static explorer registry (Explore, Food, Stay)
-  Future<Map<String, List<Place>>> fetchStaticRegistry() async {
+  Future<Map<String, List<Place>>> fetchStaticRegistry({bool forceRefresh = false}) async {
+    final prefs = await SharedPreferences.getInstance();
+    final expired = await _isCacheExpired(_staticCacheKey, _lastStaticFetchKey);
+
+    if (!forceRefresh && !expired) {
+      final cachedData = prefs.getString(_staticCacheKey);
+      if (cachedData != null) {
+        try {
+          final Map<String, dynamic> data = json.decode(cachedData);
+          return _parseStaticRegistry(data);
+        } catch (_) {}
+      }
+    }
+
     try {
       final response = await http.get(Uri.parse(staticRegistryParUrl)).timeout(const Duration(seconds: 10));
       
       if (response.statusCode == 200) {
         final Map<String, dynamic> data = json.decode(utf8.decode(response.bodyBytes));
         
-        // Cache the successful response
-        final prefs = await SharedPreferences.getInstance();
+        // Cache response and update timestamp
         await prefs.setString(_staticCacheKey, response.body);
+        await prefs.setString(_lastStaticFetchKey, DateTime.now().toIso8601String());
         
         return _parseStaticRegistry(data);
       } else {

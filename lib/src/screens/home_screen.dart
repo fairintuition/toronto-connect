@@ -5,6 +5,7 @@ import '../../src/theme/app_theme.dart';
 import '../../src/services/api_service.dart';
 import '../../src/services/weather_service.dart';
 import '../models/models.dart';
+import 'sync_settings_sheet.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -55,6 +56,35 @@ class _HomeScreenState extends State<HomeScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
+                // Top Application Bar
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Text(
+                      'Toronto Connect',
+                      style: Theme.of(context).textTheme.headlineSmall?.copyWith(
+                            fontWeight: FontWeight.bold,
+                            letterSpacing: -0.5,
+                          ),
+                    ),
+                    IconButton(
+                      icon: const Icon(Icons.sync),
+                      tooltip: 'Cloud Sync Settings',
+                      onPressed: () {
+                        showSyncSettings(context, onSyncCompleted: () {
+                          if (mounted) {
+                            setState(() {
+                              _eventsFuture = _apiService.fetchEvents();
+                              _placesFuture = _apiService.fetchStaticRegistry();
+                            });
+                          }
+                        });
+                      },
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 12),
+
                 // 1. Weather Telemetry Header
                 _buildWeatherHeader(weatherState),
                 const SizedBox(height: 16),

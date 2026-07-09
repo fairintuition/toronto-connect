@@ -4,6 +4,7 @@ import '../../src/theme/app_theme.dart';
 import '../../src/services/api_service.dart';
 import '../../src/services/location_service.dart';
 import '../models/models.dart';
+import 'sync_settings_sheet.dart';
 
 class DiscoverScreen extends StatefulWidget {
   const DiscoverScreen({super.key});
@@ -50,6 +51,21 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
         backgroundColor: Colors.transparent,
         elevation: 0,
         centerTitle: false,
+        actions: [
+          IconButton(
+            icon: const Icon(Icons.sync),
+            tooltip: 'Cloud Sync Settings',
+            onPressed: () {
+              showSyncSettings(context, onSyncCompleted: () {
+                if (mounted) {
+                  setState(() {
+                    _registryFuture = _apiService.fetchStaticRegistry();
+                  });
+                }
+              });
+            },
+          ),
+        ],
       ),
       body: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
