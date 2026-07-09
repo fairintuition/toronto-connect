@@ -38,8 +38,8 @@ def get_gemini_client(api_key):
     genai.configure(api_key=api_key)
     # We use gemini-1.5-flash for speed and reliability, and enable search grounding tool
     model = genai.GenerativeModel(
-        model_name='gemini-1.5-flash',
-        tools=['google_search']
+        model_name='gemini-2.5-flash',
+        tools='google_search'
     )
     return model
 

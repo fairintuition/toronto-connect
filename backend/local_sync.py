@@ -1,0 +1,601 @@
+import os
+import json
+import datetime
+import logging
+
+# Setup Logging
+logging.basicConfig(level=logging.INFO, format='%(asctime)s - %(levelname)s - %(message)s')
+
+# Manually load .env variables to ensure portability without python-dotenv dependency
+env_path = os.path.join(os.path.dirname(__file__), '.env')
+if os.path.exists(env_path):
+    with open(env_path, 'r') as f:
+        for line in f:
+            if '=' in line and not line.strip().startswith('#'):
+                key, val = line.strip().split('=', 1)
+                os.environ[key.strip()] = val.strip().strip('"').strip("'")
+
+# Ensure required packages are present
+try:
+    import oci
+except ImportError:
+    logging.error("OCI Python SDK is not installed. Run: pip install oci")
+    exit(1)
+
+try:
+    from google import genai
+    from google.genai import types
+except ImportError:
+    logging.error("Google GenAI SDK is not installed. Run: pip install google-genai")
+    exit(1)
+
+# Retrieve Config Parameters
+GEMINI_KEY = os.environ.get("GEMINI_API_KEY")
+BUCKET_NAME = "toronto_connect_bucket"
+EVENTS_FILE_NAME = "gta_events.json"
+REGISTRY_FILE_NAME = "gta_static_registry.json"
+
+if not GEMINI_KEY:
+    logging.error("GEMINI_API_KEY is not defined in backend/.env or environment variables.")
+    exit(1)
+
+# Initialize Gemini Client
+gemini_client = genai.Client(api_key=GEMINI_KEY)
+
+def fetch_live_events():
+    """Discover real events across the GTA using Google Search grounding."""
+    target_cities = [
+        "Toronto", "Mississauga", "Brampton", "Vaughan", 
+        "Markham", "Richmond Hill", "Oakville", "Burlington", 
+        "Pickering", "Oshawa"
+    ]
+    cities_str = ", ".join(target_cities)
+    current_date = datetime.date.today().strftime("%Y-%m-%d")
+
+    prompt = f"""
+    Search for actual upcoming public festivals, food events, concerts, professional sports games, and community gatherings in the Greater Toronto Area (GTA) cities: {cities_str}.
+    Find events happening between {current_date} and the next 45 days.
+    
+    You must extract and structure the details for at least 15-20 distinct upcoming events.
+    For each event, categorize it as either a local community event (scope: "community") or a major high-profile event like stadium concerts, pro sports matches, or major regional festivals (scope: "major").
+    
+    Format the output strictly as a JSON array of objects with the following schema:
+    [
+      {{
+        "id": "unique-slug-or-id",
+        "title": "Official Event Title",
+        "description": "A concise description of the event. Remove markup or messy text.",
+        "start_date": "YYYY-MM-DD",
+        "end_date": "YYYY-MM-DD",
+        "location_name": "Venue Name (e.g. Scotiabank Arena, Celebration Square)",
+        "address": "Street address of the venue",
+        "city": "City name (e.g., Toronto, Brampton, Mississauga)",
+        "latitude": 43.6532, // float coordinate or null
+        "longitude": -79.3832, // float coordinate or null
+        "category": ["Food", "Cultural", "Music", "Arts", "Sports", "Family", "Other"], // Choose suitable tags
+        "cost": "Free or estimated admission cost details",
+        "url": "Official event website link",
+        "scope": "community" // "community" or "major"
+      }}
+    ]
+
+    Return ONLY the raw JSON array. Do not wrap it in markdown code fences (like ```json), and do not include extra conversational text.
+    """
+
+    logging.info("Querying Gemini with Google Search grounding for live GTA events...")
+    try:
+        response = gemini_client.models.generate_content(
+            model="gemini-2.5-flash",
+            contents=prompt,
+            config=types.GenerateContentConfig(
+                tools=[types.Tool(google_search=types.GoogleSearch())]
+            )
+        )
+        text = response.text.strip()
+        
+        # Strip markdown wrapper if present
+        if text.startswith("```"):
+            lines = text.splitlines()
+            if lines[0].startswith("```json") or lines[0].startswith("```"):
+                text = "\n".join(lines[1:-1]) if lines[-1].startswith("```") else "\n".join(lines[1:])
+        
+        events = json.loads(text)
+        logging.info(f"Retrieved {len(events)} events successfully.")
+        return events
+    except Exception as e:
+        logging.error(f"Gemini event generation failed: {e}")
+        return []
+
+def purge_expired_events(events):
+    """Purge expired events based on today's local date."""
+    today = datetime.date.today()
+    active_events = []
+    for e in events:
+        end_date_str = e.get("end_date") or e.get("start_date")
+        if end_date_str:
+            try:
+                end_date = datetime.datetime.strptime(end_date_str, "%Y-%m-%d").date()
+                if end_date >= today:
+                    active_events.append(e)
+            except ValueError:
+                active_events.append(e) # Keep if unparseable to avoid losing data
+        else:
+            active_events.append(e)
+    return active_events
+
+def get_static_registry_data():
+    """Generates the researched GTA static tourist registry data (Explore, Food, Stay)."""
+    return {
+      "explore": [
+        {
+          "id": "cn-tower",
+          "title": "CN Tower",
+          "description": "Defining the Toronto skyline, the 553m CN Tower is Canada's premier landmark offering sweeping glass floors and lookouts.",
+          "address": "290 Bremner Blvd",
+          "city": "Toronto",
+          "latitude": 43.6426,
+          "longitude": -79.3871,
+          "category": "Explore",
+          "cost": "$45",
+          "sub_category": "Landmarks"
+        },
+        {
+          "id": "mississauga-square",
+          "title": "Celebration Square",
+          "description": "Mississauga's premier public plaza hosting massive community cultural food festivals, concerts, and winter ice skating.",
+          "address": "300 City Centre Dr",
+          "city": "Mississauga",
+          "latitude": 43.5886,
+          "longitude": -79.6444,
+          "category": "Explore",
+          "cost": "Free",
+          "sub_category": "Landmarks"
+        },
+        {
+          "id": "ripleys-aquarium",
+          "title": "Ripley's Aquarium of Canada",
+          "description": "Walk through underwater viewing tunnels featuring sharks, sawfish, jellyfish, and interactive touch tanks.",
+          "address": "288 Bremner Blvd",
+          "city": "Toronto",
+          "latitude": 43.6421,
+          "longitude": -79.3863,
+          "category": "Explore",
+          "cost": "$44",
+          "sub_category": "Landmarks"
+        },
+        {
+          "id": "canada-wonderland",
+          "title": "Canada's Wonderland Day Trip",
+          "description": "Canada's premier theme park featuring massive coasters like Leviathan, Yukon Striker, and a large water park in Vaughan.",
+          "address": "1 Canada's Wonderland Dr",
+          "city": "Vaughan",
+          "latitude": 43.8430,
+          "longitude": -79.5390,
+          "category": "Explore",
+          "cost": "$54",
+          "sub_category": "Day Trips"
+        },
+        {
+          "id": "scarborough-bluffs",
+          "title": "Scarborough Bluffs Park",
+          "description": "Scenic white geological cliffs stretching 15km along the waterfront, offering beach hikes and parks.",
+          "address": "1 Bluffers Park Rd",
+          "city": "Toronto",
+          "latitude": 43.7032,
+          "longitude": -79.2274,
+          "category": "Explore",
+          "cost": "Free",
+          "sub_category": "Nature Trails"
+        },
+        {
+          "id": "toronto-islands-ferry",
+          "title": "Toronto Islands Day Trip",
+          "description": "Take a short ferry ride to a car-free island paradise featuring sandy beaches, bike rentals, and boardwalks.",
+          "address": "9 Queens Quay West",
+          "city": "Toronto",
+          "latitude": 43.6401,
+          "longitude": -79.3780,
+          "category": "Explore",
+          "cost": "$9 ferry",
+          "sub_category": "Day Trips"
+        },
+        {
+          "id": "caledon-badlands-drive",
+          "title": "Caledon Badlands 3-Day Trip",
+          "description": "Explore the spectacular exposed red-shale hills of Caledon, combined with local farmers markets and hiking trails.",
+          "address": "1739 Olde Base Line Rd",
+          "city": "Caledon",
+          "latitude": 43.7580,
+          "longitude": -79.9400,
+          "category": "Explore",
+          "cost": "Free",
+          "sub_category": "3-Day Trips"
+        },
+        {
+          "id": "niagara-escarpment-tour",
+          "title": "Niagara Escarpment 7-Day Road Trip",
+          "description": "Grand scenic tour spanning the GTA boundaries, showcasing local wineries, conservation forests, and historic mills.",
+          "address": "Halton Hills Drive",
+          "city": "Halton Hills",
+          "latitude": 43.6300,
+          "longitude": -79.9000,
+          "category": "Explore",
+          "cost": "Free access",
+          "sub_category": "7-Day Trips"
+        },
+        {
+          "id": "port-credit-lighthouse",
+          "title": "Port Credit Harbor & Lighthouse",
+          "description": "Beautiful waterfront harbor walk featuring boutiques, cafes, and scenic marina lookouts in Mississauga.",
+          "address": "105 Lakeshore Rd W",
+          "city": "Mississauga",
+          "latitude": 43.5515,
+          "longitude": -79.5855,
+          "category": "Explore",
+          "cost": "Free",
+          "sub_category": "Nature Trails"
+        },
+        {
+          "id": "milne-dam-park",
+          "title": "Milne Dam Conservation Park",
+          "description": "Huge park in Markham containing wetlands, picnic sites, suspension bridge, and forest birdwatching trails.",
+          "address": "8251 McCowan Rd",
+          "city": "Markham",
+          "latitude": 43.8640,
+          "longitude": -79.2780,
+          "category": "Explore",
+          "cost": "Free",
+          "sub_category": "Nature Trails"
+        },
+        {
+          "id": "frenchmans-bay-pickering",
+          "title": "Frenchman's Bay Waterfront",
+          "description": "Nautical village harbor in Pickering featuring boardwalk strolls, yacht club vistas, beaches, and local shops.",
+          "address": "505 Liverpool Rd",
+          "city": "Pickering",
+          "latitude": 43.8150,
+          "longitude": -79.0820,
+          "category": "Explore",
+          "cost": "Free",
+          "sub_category": "Nature Trails"
+        },
+        {
+          "id": "pickering-museum-village",
+          "title": "Pickering Museum Day Trip",
+          "description": "Step back in time at this living history museum featuring 19 heritage buildings, gardens, and blacksmith shops.",
+          "address": "2365 Concession Road 6",
+          "city": "Pickering",
+          "latitude": 43.9160,
+          "longitude": -79.0720,
+          "category": "Explore",
+          "cost": "$10",
+          "sub_category": "Day Trips"
+        },
+        {
+          "id": "thermea-spa-whitby",
+          "title": "Thermea Spa Village",
+          "description": "Massive outdoor Scandinavian thermotherapy wellness village featuring thermal baths, saunas, and massage pavilions in Whitby.",
+          "address": "4015 Cochrane St",
+          "city": "Whitby",
+          "latitude": 43.9100,
+          "longitude": -78.9600,
+          "category": "Explore",
+          "cost": "$115",
+          "sub_category": "Landmarks"
+        },
+        {
+          "id": "parkwood-estate-oshawa",
+          "title": "Parkwood Estate National Historic Site",
+          "description": "Stunning 55-room heritage grand mansion and architectural formal gardens of auto entrepreneur RS McLaughlin in Oshawa.",
+          "address": "270 Simcoe St N",
+          "city": "Oshawa",
+          "latitude": 43.9030,
+          "longitude": -78.8680,
+          "category": "Explore",
+          "cost": "$15",
+          "sub_category": "Landmarks"
+        },
+        {
+          "id": "lakeview-park-oshawa",
+          "title": "Lakeview Park & Beach",
+          "description": "Beautiful mature waterfront park in Oshawa featuring sand beaches, historical museums, and connections to the Waterfront Trail.",
+          "address": "55 Lakeview Park Ave",
+          "city": "Oshawa",
+          "latitude": 43.8580,
+          "longitude": -78.8250,
+          "category": "Explore",
+          "cost": "Free",
+          "sub_category": "Nature Trails"
+        }
+      ],
+      "food": [
+        {
+          "id": "tandoori-flame",
+          "title": "Tandoori Flame",
+          "description": "North America's largest Indian buffet, located in Brampton, showcasing multiple food matrices and live tandoor stations.",
+          "address": "8150 Dixie Rd",
+          "city": "Brampton",
+          "latitude": 43.6841,
+          "longitude": -79.6974,
+          "category": "Food",
+          "cost": "$30",
+          "sub_category": "South Asian"
+        },
+        {
+          "id": "amsterdam-brewhouse",
+          "title": "Amsterdam BrewHouse Patio",
+          "description": "Massive lakeside craft brewery patio on the Toronto waterfront, serving craft beers and wood-fired pizzas.",
+          "address": "245 Queens Quay W",
+          "city": "Toronto",
+          "latitude": 43.6385,
+          "longitude": -79.3845,
+          "category": "Food",
+          "cost": "$20",
+          "sub_category": "Pubs & Patios"
+        },
+        {
+          "id": "paramount-mississauga",
+          "title": "Paramount Fine Foods",
+          "description": "Popular Halal venue serving freshly baked pita bread, chicken shawarma plates, and traditional Middle Eastern grills.",
+          "address": "1290 Eglinton Ave E",
+          "city": "Mississauga",
+          "latitude": 43.6210,
+          "longitude": -79.6540,
+          "category": "Food",
+          "cost": "$15",
+          "sub_category": "Halal District"
+        },
+        {
+          "id": "spoon-and-fork",
+          "title": "Spoon & Fork",
+          "description": "Vibrant all-you-can-taste Japanese sushi, dim sum, and Thai cuisine featuring digital ordering tables in Vaughan.",
+          "address": "1300 Portage Pkwy",
+          "city": "Vaughan",
+          "latitude": 43.7932,
+          "longitude": -79.5290,
+          "category": "Food",
+          "cost": "$35",
+          "sub_category": "East Asian"
+        },
+        {
+          "id": "lahore-tikka-house",
+          "title": "Lahore Tikka House",
+          "description": "A bustling East-end cultural landmark serving authentic tandoori sizzlers and traditional kulfi on Little India.",
+          "address": "1365 Gerrard St E",
+          "city": "Toronto",
+          "latitude": 43.6720,
+          "longitude": -79.3225,
+          "category": "Food",
+          "cost": "$20",
+          "sub_category": "South Asian"
+        },
+        {
+          "id": "congee-queen-markham",
+          "title": "Congee Queen",
+          "description": "Popular spot serving premium Chinese congee, Cantonese noodles, and spicy General Tao chicken in Markham.",
+          "address": "2900 Steeles Ave E",
+          "city": "Markham",
+          "latitude": 43.8120,
+          "longitude": -79.3520,
+          "category": "Food",
+          "cost": "$15",
+          "sub_category": "East Asian"
+        },
+        {
+          "id": "guru-lukshmi",
+          "title": "Guru Lukshmi",
+          "description": "Renowned Mississauga spot serving crispy South Indian dosas, idlis, and traditional sambar.",
+          "address": "7070 Saint Barbara Blvd",
+          "city": "Mississauga",
+          "latitude": 43.6582,
+          "longitude": -79.7210,
+          "category": "Food",
+          "cost": "$12",
+          "sub_category": "South Asian"
+        },
+        {
+          "id": "el-catrin-distillery",
+          "title": "El Catrin Destileria",
+          "description": "Lively Mexican patio in Toronto's historic Distillery District, serving mezcal cocktails and street tacos.",
+          "address": "18 Tank House Lane",
+          "city": "Toronto",
+          "latitude": 43.6503,
+          "longitude": -79.3596,
+          "category": "Food",
+          "cost": "$25",
+          "sub_category": "Pubs & Patios"
+        },
+        {
+          "id": "port-restaurant-pickering",
+          "title": "Port Restaurant & Patio",
+          "description": "Chic waterfront restaurant overlooking Frenchman's Bay in Pickering, serving fresh seafood, local draft taps, and cocktails.",
+          "address": "1289 Wharf St",
+          "city": "Pickering",
+          "latitude": 43.8155,
+          "longitude": -79.0825,
+          "category": "Food",
+          "cost": "$32",
+          "sub_category": "Pubs & Patios"
+        },
+        {
+          "id": "son-of-a-peach-burlington",
+          "title": "Son of a Peach Pizzeria",
+          "description": "Trendy Burlington spot serving premium gourmet wood-fired pizzas, local craft beers, and covered garden patio tables.",
+          "address": "2049 Pine St",
+          "city": "Burlington",
+          "latitude": 43.3250,
+          "longitude": -79.7995,
+          "category": "Food",
+          "cost": "$18",
+          "sub_category": "Pubs & Patios"
+        }
+      ],
+      "stay": [
+        {
+          "id": "fairmont-royal-york",
+          "title": "Fairmont Royal York",
+          "description": "A legendary, landmark luxury hotel located directly opposite Union Station with premium dining.",
+          "address": "100 Front St W",
+          "city": "Toronto",
+          "latitude": 43.6457,
+          "longitude": -79.3815,
+          "category": "Stay",
+          "cost": "$350",
+          "sub_category": "Premium"
+        },
+        {
+          "id": "chelsea-hotel",
+          "title": "Chelsea Hotel Toronto",
+          "description": "Spacious family hotel in the heart of downtown Toronto with a water slide and multiple restaurants.",
+          "address": "33 Gerrard St W",
+          "city": "Toronto",
+          "latitude": 43.6591,
+          "longitude": -79.3831,
+          "category": "Stay",
+          "cost": "$190",
+          "sub_category": "Moderate"
+        },
+        {
+          "id": "sheraton-gateway-yyz",
+          "title": "Sheraton Gateway YYZ",
+          "description": "A premium airport hotel directly connected to Terminal 3 at Pearson Airport for quick layover transitions.",
+          "address": "Toronto Pearson International Airport Terminal 3",
+          "city": "Mississauga",
+          "latitude": 43.6818,
+          "longitude": -79.6125,
+          "category": "Stay",
+          "cost": "$280",
+          "sub_category": "Moderate"
+        },
+        {
+          "id": "hi-toronto-hostel",
+          "title": "HI Toronto Hostel",
+          "description": "A highly social budget option offering shared dorm rooms and guided city walks in downtown Toronto.",
+          "address": "76 Church St",
+          "city": "Toronto",
+          "latitude": 43.6502,
+          "longitude": -79.3745,
+          "category": "Stay",
+          "cost": "$65",
+          "sub_category": "Budget"
+        },
+        {
+          "id": "super-8-brampton",
+          "title": "Super 8 by Wyndham Brampton",
+          "description": "Simple budget motel offering free breakfast, pool access, and quick transit links to central GTA highways.",
+          "address": "30 Clark Blvd",
+          "city": "Brampton",
+          "latitude": 43.6930,
+          "longitude": -79.7280,
+          "category": "Stay",
+          "cost": "$115",
+          "sub_category": "Budget"
+        },
+        {
+          "id": "ritz-carlton-toronto",
+          "title": "The Ritz-Carlton Toronto",
+          "description": "Luxury hotel overlooking Lake Ontario, featuring a premium spa and award-winning dining rooms.",
+          "address": "181 Wellington St W",
+          "city": "Toronto",
+          "latitude": 43.6450,
+          "longitude": -79.3870,
+          "category": "Stay",
+          "cost": "$550",
+          "sub_category": "Premium"
+        },
+        {
+          "id": "aloft-vaughan-mills",
+          "title": "Aloft Vaughan Mills",
+          "description": "Modern trendy hotel featuring a lively bar and pool, situated minutes away from Vaughan Mills shopping mall.",
+          "address": "151 Bass Pro Mills Dr",
+          "city": "Vaughan",
+          "latitude": 43.7960,
+          "longitude": -79.5385,
+          "category": "Stay",
+          "cost": "$180",
+          "sub_category": "Moderate"
+        },
+        {
+          "id": "pickering-casino-resort",
+          "title": "Pickering Casino Resort Hotel",
+          "description": "Premium modern casino hotel featuring world-class gaming, dining, live concert theatre, and luxury rooms in Pickering.",
+          "address": "888 Durham Live Ave",
+          "city": "Pickering",
+          "latitude": 43.8290,
+          "longitude": -79.0340,
+          "category": "Stay",
+          "cost": "$220",
+          "sub_category": "Premium"
+        },
+        {
+          "id": "waterfront-hotel-burlington",
+          "title": "Waterfront Hotel Downtown Burlington",
+          "description": "Chic modern hotel situated directly on Lake Ontario shores in Spencer Smith Park, overlooking the Burlington Pier.",
+          "address": "2020 Lakeshore Rd",
+          "city": "Burlington",
+          "latitude": 43.3210,
+          "longitude": -79.7980,
+          "category": "Stay",
+          "cost": "$195",
+          "sub_category": "Moderate"
+        }
+      ]
+    }
+
+def main():
+    logging.info("Starting local OCI sync backup pipeline...")
+
+    # 1. Initialize OCI Client using local config
+    try:
+        config = oci.config.from_file()
+        oci_client = oci.object_storage.ObjectStorageClient(config)
+        namespace = oci_client.get_namespace().data
+        logging.info(f"OCI Authentication successful. Namespace: {namespace}")
+    except Exception as e:
+        logging.error(f"OCI Local Config Authentication failed: {e}")
+        return
+
+    # 2. Fetch and Clean Dynamic Events
+    events = fetch_live_events()
+    if events:
+        active_events = purge_expired_events(events)
+        logging.info(f"Purged expired events. Final count: {len(active_events)}")
+        
+        # Prepare for upload
+        events_json = json.dumps(active_events, indent=2, ensure_ascii=False)
+        
+        # Upload events.json
+        try:
+            oci_client.put_object(
+                namespace_name=namespace,
+                bucket_name=BUCKET_NAME,
+                object_name=EVENTS_FILE_NAME,
+                put_object_body=events_json.encode('utf-8'),
+                content_type="application/json"
+            )
+            logging.info(f"Successfully uploaded {EVENTS_FILE_NAME} to OCI.")
+        except Exception as upload_err:
+            logging.error(f"Failed to upload events: {upload_err}")
+    else:
+        logging.warning("No events were fetched. Skipping events upload.")
+
+    # 3. Compile and Upload Static Registry (Explore, Food, Stay)
+    registry_data = get_static_registry_data()
+    registry_json = json.dumps(registry_data, indent=2, ensure_ascii=False)
+    
+    try:
+        oci_client.put_object(
+            namespace_name=namespace,
+            bucket_name=BUCKET_NAME,
+            object_name=REGISTRY_FILE_NAME,
+            put_object_body=registry_json.encode('utf-8'),
+            content_type="application/json"
+        )
+        logging.info(f"Successfully uploaded {REGISTRY_FILE_NAME} to OCI.")
+    except Exception as upload_err:
+        logging.error(f"Failed to upload static registry: {upload_err}")
+
+    logging.info("Local OCI Sync completed.")
+
+if __name__ == "__main__":
+    main()
