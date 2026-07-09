@@ -1,0 +1,9 @@
+schema_version: 20180708
+name: toronto_connect_pipeline
+version: 0.0.1
+runtime: python
+entrypoint: /python/bin/fdk func.py handler
+memory: 256
+config:
+  GEMINI_API_KEY: ""
+  OCI_BUCKET_NAME: "toronto_connect_bucket"

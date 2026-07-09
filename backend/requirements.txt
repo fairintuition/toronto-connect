@@ -1,0 +1,4 @@
+fdk>=0.1.68
+oci>=2.112.0
+requests>=2.31.0
+google-generativeai>=0.3.1

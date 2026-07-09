@@ -1,0 +1,757 @@
+import 'dart:convert';
+import 'package:http/http.dart' as http;
+import 'package:shared_preferences/shared_preferences.dart';
+import '../models/models.dart';
+
+class ApiService {
+  // OCI Pre-Authenticated Request (PAR) URLs
+  static const String eventsParUrl = 
+      'https://objectstorage.ca-toronto-1.oraclecloud.com/p/L42b1jEa1uelX523Sh533lFO4s3rHLmhu9JviWMTC6YIhI0kIzif6f7MlrYVl5gs/n/yzxhdgd0d9gz/b/toronto_connect_bucket/o/gta_events.json';
+  
+  static const String staticRegistryParUrl = 
+      'https://objectstorage.ca-toronto-1.oraclecloud.com/p/gi5526iz3cVyiCp0gf1BaOCGpsLGUeOPwE1Tg4IW3IOSVFPadIHMoppoQOftQ2xz/n/yzxhdgd0d9gz/b/toronto_connect_bucket/o/gta_static_registry.json';
+
+  // Cache keys
+  static const String _eventsCacheKey = 'cached_gta_events';
+  static const String _staticCacheKey = 'cached_gta_static_registry';
+
+  // Fetch events from OCI Object Storage
+  Future<List<Event>> fetchEvents() async {
+    try {
+      final response = await http.get(Uri.parse(eventsParUrl)).timeout(const Duration(seconds: 10));
+      
+      if (response.statusCode == 200) {
+        final List<dynamic> data = json.decode(utf8.decode(response.bodyBytes));
+        
+        // Cache the successful response
+        final prefs = await SharedPreferences.getInstance();
+        await prefs.setString(_eventsCacheKey, response.body);
+        
+        return data.map((item) => Event.fromJson(item)).toList();
+      } else {
+        throw Exception('Failed to load events from OCI: ${response.statusCode}');
+      }
+    } catch (e) {
+      print('Network fetch failed for events, checking cache: $e');
+      return _loadCachedEvents();
+    }
+  }
+
+  // Load events from local cache (or fallback to basic mock lists if cache empty)
+  Future<List<Event>> _loadCachedEvents() async {
+    final prefs = await SharedPreferences.getInstance();
+    final cachedData = prefs.getString(_eventsCacheKey);
+    
+    if (cachedData != null) {
+      try {
+        final List<dynamic> data = json.decode(cachedData);
+        return data.map((item) => Event.fromJson(item)).toList();
+      } catch (_) {}
+    }
+    
+    // Return offline mock fallback events if cache is clean
+    return _getMockFallbackEvents();
+  }
+
+  // Fetch static explorer registry (Explore, Food, Stay)
+  Future<Map<String, List<Place>>> fetchStaticRegistry() async {
+    try {
+      final response = await http.get(Uri.parse(staticRegistryParUrl)).timeout(const Duration(seconds: 10));
+      
+      if (response.statusCode == 200) {
+        final Map<String, dynamic> data = json.decode(utf8.decode(response.bodyBytes));
+        
+        // Cache the successful response
+        final prefs = await SharedPreferences.getInstance();
+        await prefs.setString(_staticCacheKey, response.body);
+        
+        return _parseStaticRegistry(data);
+      } else {
+        throw Exception('Failed to load static registry from OCI: ${response.statusCode}');
+      }
+    } catch (e) {
+      print('Network fetch failed for static registry, checking cache: $e');
+      return _loadCachedStaticRegistry();
+    }
+  }
+
+  // Load static registry from local cache or mock fallbacks
+  Future<Map<String, List<Place>>> _loadCachedStaticRegistry() async {
+    final prefs = await SharedPreferences.getInstance();
+    final cachedData = prefs.getString(_staticCacheKey);
+    
+    if (cachedData != null) {
+      try {
+        final Map<String, dynamic> data = json.decode(cachedData);
+        return _parseStaticRegistry(data);
+      } catch (_) {}
+    }
+    
+    // Offline local fallback
+    return _getMockFallbackStaticRegistry();
+  }
+
+  // Helper parser for static data (Explore, Food, Stay)
+  Map<String, List<Place>> _parseStaticRegistry(Map<String, dynamic> data) {
+    final List<dynamic> exploreData = data['explore'] ?? [];
+    final List<dynamic> foodData = data['food'] ?? [];
+    final List<dynamic> stayData = data['stay'] ?? [];
+
+    return {
+      'explore': exploreData.map((item) => Place.fromJson(item, 'Explore')).toList(),
+      'food': foodData.map((item) => Place.fromJson(item, 'Food')).toList(),
+      'stay': stayData.map((item) => Place.fromJson(item, 'Stay')).toList(),
+    };
+  }
+
+  // Offline mock event fallbacks (Real GTA events)
+  List<Event> _getMockFallbackEvents() {
+    final now = DateTime.now();
+    return [
+      Event(
+        id: 'toronto-jazz-festival-2026',
+        title: 'Toronto Jazz Festival',
+        description: 'A premier jazz festival featuring international and local artists across Nathan Phillips Square and Yorkville.',
+        startDate: now.add(const Duration(days: 2)),
+        endDate: now.add(const Duration(days: 10)),
+        locationName: 'Nathan Phillips Square',
+        address: '100 Queen St W',
+        city: 'Toronto',
+        latitude: 43.6535,
+        longitude: -79.3841,
+        category: ['Cultural', 'Music'],
+        cost: 'Free Admission',
+        url: 'https://torontojazz.com',
+        scope: 'major',
+      ),
+      Event(
+        id: 'mississauga-italfest-2026',
+        title: 'Mississauga Italfest',
+        description: 'Celebrating Italian heritage and culture with food vendors, live music, and family activities in Celebration Square.',
+        startDate: now.add(const Duration(days: 4)),
+        endDate: now.add(const Duration(days: 5)),
+        locationName: 'Mississauga Celebration Square',
+        address: '300 City Centre Dr',
+        city: 'Mississauga',
+        latitude: 43.5886,
+        longitude: -79.6444,
+        category: ['Cultural', 'Food', 'Community'],
+        cost: 'Free',
+        url: 'https://mississaugaitalfest.com',
+        scope: 'major',
+      ),
+      Event(
+        id: 'brampton-cricket-championship',
+        title: 'GTA Community Cricket Finals',
+        description: 'Cheer on local clubs competing in the final match of the annual GT20 community cricket championship.',
+        startDate: now.add(const Duration(days: 6)),
+        endDate: now.add(const Duration(days: 6)),
+        locationName: 'CAA Centre Grounds',
+        address: '7575 Kennedy Rd S',
+        city: 'Brampton',
+        latitude: 43.6622,
+        longitude: -79.6974,
+        category: ['Sports', 'Community'],
+        cost: 'Free',
+        url: 'https://bramptoncricket.ca',
+        scope: 'community',
+      ),
+      Event(
+        id: 'vaughan-food-market',
+        title: 'Vaughan Night Food Market',
+        description: 'A dynamic outdoor night market showing local vendors, carnival games, and community performances.',
+        startDate: now.add(const Duration(days: 8)),
+        endDate: now.add(const Duration(days: 9)),
+        locationName: 'Vaughan Metropolitan Centre Plaza',
+        address: '3150 Highway 7',
+        city: 'Vaughan',
+        latitude: 43.7942,
+        longitude: -79.5268,
+        category: ['Food', 'Community'],
+        cost: 'Free Entry',
+        url: 'https://vaughan.ca',
+        scope: 'community',
+      ),
+      Event(
+        id: 'caribana-grand-parade',
+        title: 'Toronto Caribbean Carnival Grand Parade',
+        description: 'A stunning display of masqueraders, steelpan bands, and Caribbean culture along Lakeshore Blvd.',
+        startDate: now.add(const Duration(days: 12)),
+        endDate: now.add(const Duration(days: 13)),
+        locationName: 'Exhibition Place / Lakeshore',
+        address: '100 Princes\' Blvd',
+        city: 'Toronto',
+        latitude: 43.6332,
+        longitude: -79.4186,
+        category: ['Cultural', 'Music'],
+        cost: '\$20',
+        url: 'https://torontocaribbeancarnival.com',
+        scope: 'major',
+      ),
+      Event(
+        id: 'coldplay-rogers-centre',
+        title: 'Coldplay: Music of the Spheres Tour',
+        description: 'International music group Coldplay live in concert performing stadium spectacles at the Rogers Centre.',
+        startDate: now.add(const Duration(days: 15)),
+        endDate: now.add(const Duration(days: 16)),
+        locationName: 'Rogers Centre',
+        address: '1 Blue Jays Way',
+        city: 'Toronto',
+        latitude: 43.6414,
+        longitude: -79.3894,
+        category: ['Music'],
+        cost: '\$120+',
+        url: 'https://rogerscentre.com',
+        scope: 'major',
+      ),
+      Event(
+        id: 'brampton-farmers-market',
+        title: 'Brampton Downtown Farmers Market',
+        description: 'Weekly local community market gathering organic produce, home-baked bread, and local makers.',
+        startDate: now.add(const Duration(days: 1)),
+        endDate: now.add(const Duration(days: 1)),
+        locationName: 'Gage Park',
+        address: '45 Main St S',
+        city: 'Brampton',
+        latitude: 43.6853,
+        longitude: -79.7595,
+        category: ['Food', 'Community'],
+        cost: 'Free Entry',
+        url: 'https://brampton.ca',
+        scope: 'community',
+      ),
+      Event(
+        id: 'mississauga-movies-square',
+        title: 'Celebration Square Outdoor Film Screenings',
+        description: 'Pack a lawn chair and join local neighbors for a community screening of family-friendly blockbusters.',
+        startDate: now.add(const Duration(days: 3)),
+        endDate: now.add(const Duration(days: 3)),
+        locationName: 'Mississauga Celebration Square',
+        address: '300 City Centre Dr',
+        city: 'Mississauga',
+        latitude: 43.5886,
+        longitude: -79.6444,
+        category: ['Community', 'Family'],
+        cost: 'Free',
+        url: 'https://mississauga.ca',
+        scope: 'community',
+      ),
+      Event(
+        id: 'markham-youth-cricket',
+        title: 'Markham Junior T20 League Openings',
+        description: 'Local neighborhood clubs clash for the season-opening matches of the youth community cricket leagues.',
+        startDate: now.add(const Duration(days: 5)),
+        endDate: now.add(const Duration(days: 5)),
+        locationName: 'Milne Dam Conservation Park',
+        address: '8251 McCowan Rd',
+        city: 'Markham',
+        latitude: 43.8640,
+        longitude: -79.2780,
+        category: ['Sports', 'Community'],
+        cost: 'Free',
+        url: 'https://markhamcricket.ca',
+        scope: 'community',
+      ),
+      Event(
+        id: 'vaughan-charity-run',
+        title: 'Vaughan City Hospital 5K Run',
+        description: 'Annual local community fundraising run to support healthcare facilities across York Region.',
+        startDate: now.add(const Duration(days: 7)),
+        endDate: now.add(const Duration(days: 7)),
+        locationName: 'Mackenzie Vaughan Hospital grounds',
+        address: '3200 Major Mackenzie Dr W',
+        city: 'Vaughan',
+        latitude: 43.8672,
+        longitude: -79.5532,
+        category: ['Community', 'Sports'],
+        cost: '\$30 registration',
+        url: 'https://vaughan5k.ca',
+        scope: 'community',
+      ),
+      Event(
+        id: 'oakville-waterfront-concerts',
+        title: 'Oakville Waterfront Concert Series',
+        description: 'Live community bands perform classical and jazz sets overlooking the Oakville Harbor under the stars.',
+        startDate: now.add(const Duration(days: 10)),
+        endDate: now.add(const Duration(days: 10)),
+        locationName: 'Lakeside Park Bandstand',
+        address: '144 Front St',
+        city: 'Oakville',
+        latitude: 43.4435,
+        longitude: -79.6705,
+        category: ['Community', 'Music'],
+        cost: 'Free',
+        url: 'https://oakville.ca',
+        scope: 'community',
+      ),
+      Event(
+        id: 'oshawa-peony-festival-2026',
+        title: 'Oshawa Peony Festival',
+        description: 'Vibrant local floral festival displaying over 300 peony types, garden clinics, crafts, and food stalls.',
+        startDate: now.add(const Duration(days: 9)),
+        endDate: now.add(const Duration(days: 11)),
+        locationName: 'Oshawa Valley Botanical Gardens',
+        address: '155 Gladstone Ave',
+        city: 'Oshawa',
+        latitude: 43.9030,
+        longitude: -78.8710,
+        category: ['Community', 'Cultural'],
+        cost: 'Free',
+        url: 'https://oshawa.ca',
+        scope: 'community',
+      ),
+      Event(
+        id: 'burlington-sound-of-music-2026',
+        title: 'Burlington Sound of Music Festival',
+        description: 'Canada\'s largest free waterfront music festival, featuring rock, pop, and country bands in Spencer Smith Park.',
+        startDate: now.add(const Duration(days: 14)),
+        endDate: now.add(const Duration(days: 17)),
+        locationName: 'Spencer Smith Park',
+        address: '1400 Lakeshore Rd',
+        city: 'Burlington',
+        latitude: 43.3220,
+        longitude: -79.7990,
+        category: ['Music', 'Cultural'],
+        cost: 'Free',
+        url: 'https://soundofmusic.ca',
+        scope: 'major',
+      ),
+      Event(
+        id: 'whitby-ribfest-2026',
+        title: 'Whitby Ribfest & Music Festival',
+        description: 'Award-winning ribbers, craft beers, midway rides, and live bands gather at Whitby waterfront Victoria Fields.',
+        startDate: now.add(const Duration(days: 18)),
+        endDate: now.add(const Duration(days: 20)),
+        locationName: 'Victoria Fields',
+        address: '345 Watson St W',
+        city: 'Whitby',
+        latitude: 43.8560,
+        longitude: -78.9400,
+        category: ['Food', 'Music'],
+        cost: 'Free Entry',
+        url: 'https://whitbyribfest.com',
+        scope: 'major',
+      ),
+    ];
+  }
+
+  // Offline mock static registry fallbacks
+  Map<String, List<Place>> _getMockFallbackStaticRegistry() {
+    return {
+      'explore': [
+        Place(
+          id: 'cn-tower',
+          title: 'CN Tower',
+          description: 'Defining the Toronto skyline, the 553m CN Tower is Canada\'s premier landmark offering sweeping glass floors and lookouts.',
+          address: '290 Bremner Blvd',
+          city: 'Toronto',
+          latitude: 43.6426,
+          longitude: -79.3871,
+          category: 'Explore',
+          cost: '\$45',
+          subCategory: 'Landmarks',
+        ),
+        Place(
+          id: 'mississauga-square',
+          title: 'Celebration Square',
+          description: 'Mississauga\'s premier public plaza hosting massive community cultural food festivals, concerts, and winter ice skating.',
+          address: '300 City Centre Dr',
+          city: 'Mississauga',
+          latitude: 43.5886,
+          longitude: -79.6444,
+          category: 'Explore',
+          cost: 'Free',
+          subCategory: 'Landmarks',
+        ),
+        Place(
+          id: 'ripleys-aquarium',
+          title: 'Ripley\'s Aquarium of Canada',
+          description: 'Walk through underwater viewing tunnels featuring sharks, sawfish, jellyfish, and interactive touch tanks.',
+          address: '288 Bremner Blvd',
+          city: 'Toronto',
+          latitude: 43.6421,
+          longitude: -79.3863,
+          category: 'Explore',
+          cost: '\$44',
+          subCategory: 'Landmarks',
+        ),
+        Place(
+          id: 'canada-wonderland',
+          title: 'Canada\'s Wonderland Day Trip',
+          description: 'Canada\'s premier theme park featuring massive coasters like Leviathan, Yukon Striker, and a large water park in Vaughan.',
+          address: '1 Canada\'s Wonderland Dr',
+          city: 'Vaughan',
+          latitude: 43.8430,
+          longitude: -79.5390,
+          category: 'Explore',
+          cost: '\$54',
+          subCategory: 'Day Trips',
+        ),
+        Place(
+          id: 'scarborough-bluffs',
+          title: 'Scarborough Bluffs Park',
+          description: 'Scenic white geological cliffs stretching 15km along the waterfront, offering beach hikes and parks.',
+          address: '1 Bluffers Park Rd',
+          city: 'Toronto',
+          latitude: 43.7032,
+          longitude: -79.2274,
+          category: 'Explore',
+          cost: 'Free',
+          subCategory: 'Nature Trails',
+        ),
+        Place(
+          id: 'toronto-islands-ferry',
+          title: 'Toronto Islands Day Trip',
+          description: 'Take a short ferry ride to a car-free island paradise featuring sandy beaches, bike rentals, and boardwalks.',
+          address: '9 Queens Quay West',
+          city: 'Toronto',
+          latitude: 43.6401,
+          longitude: -79.3780,
+          category: 'Explore',
+          cost: '\$9 ferry',
+          subCategory: 'Day Trips',
+        ),
+        Place(
+          id: 'caledon-badlands-drive',
+          title: 'Caledon Badlands 3-Day Trip',
+          description: 'Explore the spectacular exposed red-shale hills of Caledon, combined with local farmers markets and hiking trails.',
+          address: '1739 Olde Base Line Rd',
+          city: 'Caledon',
+          latitude: 43.7580,
+          longitude: -79.9400,
+          category: 'Explore',
+          cost: 'Free',
+          subCategory: '3-Day Trips',
+        ),
+        Place(
+          id: 'niagara-escarpment-tour',
+          title: 'Niagara Escarpment 7-Day Road Trip',
+          description: 'Grand scenic tour spanning the GTA boundaries, showcasing local wineries, conservation forests, and historic mills.',
+          address: 'Halton Hills Drive',
+          city: 'Halton Hills',
+          latitude: 43.6300,
+          longitude: -79.9000,
+          category: 'Explore',
+          cost: 'Free access',
+          subCategory: '7-Day Trips',
+        ),
+        Place(
+          id: 'port-credit-lighthouse',
+          title: 'Port Credit Harbor & Lighthouse',
+          description: 'Beautiful waterfront harbor walk featuring boutiques, cafes, and scenic marina lookouts in Mississauga.',
+          address: '105 Lakeshore Rd W',
+          city: 'Mississauga',
+          latitude: 43.5515,
+          longitude: -79.5855,
+          category: 'Explore',
+          cost: 'Free',
+          subCategory: 'Nature Trails',
+        ),
+        Place(
+          id: 'milne-dam-park',
+          title: 'Milne Dam Conservation Park',
+          description: 'Huge park in Markham containing wetlands, picnic sites, suspension bridge, and forest birdwatching trails.',
+          address: '8251 McCowan Rd',
+          city: 'Markham',
+          latitude: 43.8640,
+          longitude: -79.2780,
+          category: 'Explore',
+          cost: 'Free',
+          subCategory: 'Nature Trails',
+        ),
+        Place(
+          id: 'frenchmans-bay-pickering',
+          title: 'Frenchman\'s Bay Waterfront',
+          description: 'Nautical village harbor in Pickering featuring boardwalk strolls, yacht club vistas, beaches, and local shops.',
+          address: '505 Liverpool Rd',
+          city: 'Pickering',
+          latitude: 43.8150,
+          longitude: -79.0820,
+          category: 'Explore',
+          cost: 'Free',
+          subCategory: 'Nature Trails',
+        ),
+        Place(
+          id: 'pickering-museum-village',
+          title: 'Pickering Museum Day Trip',
+          description: 'Step back in time at this living history museum featuring 19 heritage buildings, gardens, and blacksmith shops.',
+          address: '2365 Concession Road 6',
+          city: 'Pickering',
+          latitude: 43.9160,
+          longitude: -79.0720,
+          category: 'Explore',
+          cost: '\$10',
+          subCategory: 'Day Trips',
+        ),
+        Place(
+          id: 'thermea-spa-whitby',
+          title: 'Thermea Spa Village',
+          description: 'Massive outdoor Scandinavian thermotherapy wellness village featuring thermal baths, saunas, and massage pavilions in Whitby.',
+          address: '4015 Cochrane St',
+          city: 'Whitby',
+          latitude: 43.9100,
+          longitude: -78.9600,
+          category: 'Explore',
+          cost: '\$115',
+          subCategory: 'Landmarks',
+        ),
+        Place(
+          id: 'parkwood-estate-oshawa',
+          title: 'Parkwood Estate National Historic Site',
+          description: 'Stunning 55-room heritage grand mansion and architectural formal gardens of auto entrepreneur RS McLaughlin in Oshawa.',
+          address: '270 Simcoe St N',
+          city: 'Oshawa',
+          latitude: 43.9030,
+          longitude: -78.8680,
+          category: 'Explore',
+          cost: '\$15',
+          subCategory: 'Landmarks',
+        ),
+        Place(
+          id: 'lakeview-park-oshawa',
+          title: 'Lakeview Park & Beach',
+          description: 'Beautiful mature waterfront park in Oshawa featuring sand beaches, historical museums, and connections to the Waterfront Trail.',
+          address: '55 Lakeview Park Ave',
+          city: 'Oshawa',
+          latitude: 43.8580,
+          longitude: -78.8250,
+          category: 'Explore',
+          cost: 'Free',
+          subCategory: 'Nature Trails',
+        ),
+      ],
+      'food': [
+        Place(
+          id: 'tandoori-flame',
+          title: 'Tandoori Flame',
+          description: 'North America\'s largest Indian buffet, located in Brampton, showcasing multiple food matrices and live tandoor stations.',
+          address: '8150 Dixie Rd',
+          city: 'Brampton',
+          latitude: 43.6841,
+          longitude: -79.6974,
+          category: 'Food',
+          cost: '\$30',
+          subCategory: 'South Asian',
+        ),
+        Place(
+          id: 'amsterdam-brewhouse',
+          title: 'Amsterdam BrewHouse Patio',
+          description: 'Massive lakeside craft brewery patio on the Toronto waterfront, serving craft beers and wood-fired pizzas.',
+          address: '245 Queens Quay W',
+          city: 'Toronto',
+          latitude: 43.6385,
+          longitude: -79.3845,
+          category: 'Food',
+          cost: '\$20',
+          subCategory: 'Pubs & Patios',
+        ),
+        Place(
+          id: 'paramount-mississauga',
+          title: 'Paramount Fine Foods',
+          description: 'Popular Halal venue serving freshly baked pita bread, chicken shawarma plates, and traditional Middle Eastern grills.',
+          address: '1290 Eglinton Ave E',
+          city: 'Mississauga',
+          latitude: 43.6210,
+          longitude: -79.6540,
+          category: 'Food',
+          cost: '\$15',
+          subCategory: 'Halal District',
+        ),
+        Place(
+          id: 'spoon-and-fork',
+          title: 'Spoon & Fork',
+          description: 'Vibrant all-you-can-taste Japanese sushi, dim sum, and Thai cuisine featuring digital ordering tables in Vaughan.',
+          address: '1300 Portage Pkwy',
+          city: 'Vaughan',
+          latitude: 43.7932,
+          longitude: -79.5290,
+          category: 'Food',
+          cost: '\$35',
+          subCategory: 'East Asian',
+        ),
+        Place(
+          id: 'lahore-tikka-house',
+          title: 'Lahore Tikka House',
+          description: 'A bustling East-end cultural landmark serving authentic tandoori sizzlers and traditional kulfi on Little India.',
+          address: '1365 Gerrard St E',
+          city: 'Toronto',
+          latitude: 43.6720,
+          longitude: -79.3225,
+          category: 'Food',
+          cost: '\$20',
+          subCategory: 'South Asian',
+        ),
+        Place(
+          id: 'congee-queen-markham',
+          title: 'Congee Queen',
+          description: 'Popular spot serving premium Chinese congee, Cantonese noodles, and spicy General Tao chicken in Markham.',
+          address: '2900 Steeles Ave E',
+          city: 'Markham',
+          latitude: 43.8120,
+          longitude: -79.3520,
+          category: 'Food',
+          cost: '\$15',
+          subCategory: 'East Asian',
+        ),
+        Place(
+          id: 'guru-lukshmi',
+          title: 'Guru Lukshmi',
+          description: 'Renowned Mississauga spot serving crispy South Indian dosas, idlis, and traditional sambar.',
+          address: '7070 Saint Barbara Blvd',
+          city: 'Mississauga',
+          latitude: 43.6582,
+          longitude: -79.7210,
+          category: 'Food',
+          cost: '\$12',
+          subCategory: 'South Asian',
+        ),
+        Place(
+          id: 'el-catrin-distillery',
+          title: 'El Catrin Destileria',
+          description: 'Lively Mexican patio in Toronto\'s historic Distillery District, serving mezcal cocktails and street tacos.',
+          address: '18 Tank House Lane',
+          city: 'Toronto',
+          latitude: 43.6503,
+          longitude: -79.3596,
+          category: 'Food',
+          cost: '\$25',
+          subCategory: 'Pubs & Patios',
+        ),
+        Place(
+          id: 'port-restaurant-pickering',
+          title: 'Port Restaurant & Patio',
+          description: 'Chic waterfront restaurant overlooking Frenchman\'s Bay in Pickering, serving fresh seafood, local draft taps, and cocktails.',
+          address: '1289 Wharf St',
+          city: 'Pickering',
+          latitude: 43.8155,
+          longitude: -79.0825,
+          category: 'Food',
+          cost: '\$32',
+          subCategory: 'Pubs & Patios',
+        ),
+        Place(
+          id: 'son-of-a-peach-burlington',
+          title: 'Son of a Peach Pizzeria',
+          description: 'Trendy Burlington spot serving premium gourmet wood-fired pizzas, local craft beers, and covered garden patio tables.',
+          address: '2049 Pine St',
+          city: 'Burlington',
+          latitude: 43.3250,
+          longitude: -79.7995,
+          category: 'Food',
+          cost: '\$18',
+          subCategory: 'Pubs & Patios',
+        ),
+      ],
+      'stay': [
+        Place(
+          id: 'fairmont-royal-york',
+          title: 'Fairmont Royal York',
+          description: 'A legendary, landmark luxury hotel located directly opposite Union Station with premium dining.',
+          address: '100 Front St W',
+          city: 'Toronto',
+          latitude: 43.6457,
+          longitude: -79.3815,
+          category: 'Stay',
+          cost: '\$350',
+          subCategory: 'Premium',
+        ),
+        Place(
+          id: 'chelsea-hotel',
+          title: 'Chelsea Hotel Toronto',
+          description: 'Spacious family hotel in the heart of downtown Toronto with a water slide and multiple restaurants.',
+          address: '33 Gerrard St W',
+          city: 'Toronto',
+          latitude: 43.6591,
+          longitude: -79.3831,
+          category: 'Stay',
+          cost: '\$190',
+          subCategory: 'Moderate',
+        ),
+        Place(
+          id: 'sheraton-gateway-yyz',
+          title: 'Sheraton Gateway YYZ',
+          description: 'A premium airport hotel directly connected to Terminal 3 at Pearson Airport for quick layover transitions.',
+          address: 'Toronto Pearson International Airport Terminal 3',
+          city: 'Mississauga',
+          latitude: 43.6818,
+          longitude: -79.6125,
+          category: 'Stay',
+          cost: '\$280',
+          subCategory: 'Moderate',
+        ),
+        Place(
+          id: 'hi-toronto-hostel',
+          title: 'HI Toronto Hostel',
+          description: 'A highly social budget option offering shared dorm rooms and guided city walks in downtown Toronto.',
+          address: '76 Church St',
+          city: 'Toronto',
+          latitude: 43.6502,
+          longitude: -79.3745,
+          category: 'Stay',
+          cost: '\$65',
+          subCategory: 'Budget',
+        ),
+        Place(
+          id: 'super-8-brampton',
+          title: 'Super 8 by Wyndham Brampton',
+          description: 'Simple budget motel offering free breakfast, pool access, and quick transit links to central GTA highways.',
+          address: '30 Clark Blvd',
+          city: 'Brampton',
+          latitude: 43.6930,
+          longitude: -79.7280,
+          category: 'Stay',
+          cost: '\$115',
+          subCategory: 'Budget',
+        ),
+        Place(
+          id: 'ritz-carlton-toronto',
+          title: 'The Ritz-Carlton Toronto',
+          description: 'Luxury hotel overlooking Lake Ontario, featuring a premium spa and award-winning dining rooms.',
+          address: '181 Wellington St W',
+          city: 'Toronto',
+          latitude: 43.6450,
+          longitude: -79.3870,
+          category: 'Stay',
+          cost: '\$550',
+          subCategory: 'Premium',
+        ),
+        Place(
+          id: 'aloft-vaughan-mills',
+          title: 'Aloft Vaughan Mills',
+          description: 'Modern trendy hotel featuring a lively bar and pool, situated minutes away from Vaughan Mills shopping mall.',
+          address: '151 Bass Pro Mills Dr',
+          city: 'Vaughan',
+          latitude: 43.7960,
+          longitude: -79.5385,
+          category: 'Stay',
+          cost: '\$180',
+          subCategory: 'Moderate',
+        ),
+        Place(
+          id: 'pickering-casino-resort',
+          title: 'Pickering Casino Resort Hotel',
+          description: 'Premium modern casino hotel featuring world-class gaming, dining, live concert theatre, and luxury rooms in Pickering.',
+          address: '888 Durham Live Ave',
+          city: 'Pickering',
+          latitude: 43.8290,
+          longitude: -79.0340,
+          category: 'Stay',
+          cost: '\$220',
+          subCategory: 'Premium',
+        ),
+        Place(
+          id: 'waterfront-hotel-burlington',
+          title: 'Waterfront Hotel Downtown Burlington',
+          description: 'Chic modern hotel situated directly on Lake Ontario shores in Spencer Smith Park, overlooking the Burlington Pier.',
+          address: '2020 Lakeshore Rd',
+          city: 'Burlington',
+          latitude: 43.3210,
+          longitude: -79.7980,
+          category: 'Stay',
+          cost: '\$195',
+          subCategory: 'Moderate',
+        ),
+      ],
+    };
+  }
+}
