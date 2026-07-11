@@ -503,40 +503,45 @@ class _EventsScreenState extends State<EventsScreen> {
              Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Row(
-                  children: [
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
-                      decoration: BoxDecoration(
-                        color: AppTheme.secondary.withOpacity(0.15),
-                        borderRadius: BorderRadius.circular(4),
-                      ),
-                      child: Text(
-                        event.city,
-                        style: const TextStyle(color: AppTheme.secondary, fontSize: 10, fontWeight: FontWeight.bold),
-                      ),
-                    ),
-                    if (event.targetCommunities.isNotEmpty && event.targetCommunities.first != 'General') ...[
-                      const SizedBox(width: 8),
+                Expanded(
+                  child: Wrap(
+                    spacing: 8.0,
+                    runSpacing: 4.0,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
                       Container(
                         padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
                         decoration: BoxDecoration(
-                          color: AppTheme.accent.withOpacity(0.15),
+                          color: AppTheme.secondary.withOpacity(0.15),
                           borderRadius: BorderRadius.circular(4),
                         ),
                         child: Text(
-                          event.targetCommunities.join(', '),
-                          style: const TextStyle(color: AppTheme.accent, fontSize: 10, fontWeight: FontWeight.bold),
+                          event.city,
+                          style: const TextStyle(color: AppTheme.secondary, fontSize: 10, fontWeight: FontWeight.bold),
                         ),
                       ),
+                      if (event.targetCommunities.isNotEmpty && event.targetCommunities.first != 'General')
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
+                          decoration: BoxDecoration(
+                            color: AppTheme.accent.withOpacity(0.15),
+                            borderRadius: BorderRadius.circular(4),
+                          ),
+                          child: Text(
+                            event.targetCommunities.join(', '),
+                            style: const TextStyle(color: AppTheme.accent, fontSize: 10, fontWeight: FontWeight.bold),
+                          ),
+                        ),
                     ],
-                  ],
+                  ),
                 ),
-                if (distanceText.isNotEmpty)
+                if (distanceText.isNotEmpty) ...[
+                  const SizedBox(width: 12),
                   Text(
                     distanceText,
                     style: const TextStyle(color: AppTheme.primary, fontSize: 11, fontWeight: FontWeight.w600),
                   ),
+                ],
               ],
             ),
             const SizedBox(height: 10),
@@ -587,42 +592,47 @@ class _EventsScreenState extends State<EventsScreen> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    Row(
-                      children: [
-                        ...event.category.map((cat) => Container(
-                          margin: const EdgeInsets.only(right: 6.0),
-                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                          decoration: BoxDecoration(
-                            color: AppTheme.primary.withOpacity(0.15),
-                            borderRadius: BorderRadius.circular(4),
-                          ),
-                          child: Text(
-                            cat.toUpperCase(),
-                            style: const TextStyle(color: AppTheme.primary, fontSize: 9, fontWeight: FontWeight.bold),
-                          ),
-                        )),
-                        if (event.targetCommunities.isNotEmpty && event.targetCommunities.first != 'General')
-                          ...event.targetCommunities.map((tc) => Container(
-                            margin: const EdgeInsets.only(right: 6.0),
+                    Expanded(
+                      child: Wrap(
+                        spacing: 6.0,
+                        runSpacing: 6.0,
+                        children: [
+                          ...event.category.map((cat) => Container(
                             padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                             decoration: BoxDecoration(
-                              color: AppTheme.accent.withOpacity(0.15),
+                              color: AppTheme.primary.withOpacity(0.15),
                               borderRadius: BorderRadius.circular(4),
                             ),
                             child: Text(
-                              tc.toUpperCase(),
-                              style: const TextStyle(color: AppTheme.accent, fontSize: 9, fontWeight: FontWeight.bold),
+                              cat.toUpperCase(),
+                              style: const TextStyle(color: AppTheme.primary, fontSize: 9, fontWeight: FontWeight.bold),
                             ),
                           )),
-                      ],
+                          if (event.targetCommunities.isNotEmpty && event.targetCommunities.first != 'General')
+                            ...event.targetCommunities.map((tc) => Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                              decoration: BoxDecoration(
+                                color: AppTheme.accent.withOpacity(0.15),
+                                borderRadius: BorderRadius.circular(4),
+                              ),
+                              child: Text(
+                                tc.toUpperCase(),
+                                style: const TextStyle(color: AppTheme.accent, fontSize: 9, fontWeight: FontWeight.bold),
+                              ),
+                            )),
+                        ],
+                      ),
                     ),
-                    if (distance.isNotEmpty)
+                    if (distance.isNotEmpty) ...[
+                      const SizedBox(width: 12),
                       Text(
                         '$distance away',
                         style: const TextStyle(color: AppTheme.secondary, fontWeight: FontWeight.bold, fontSize: 12),
                       ),
+                    ],
                   ],
                 ),
                 const SizedBox(height: 14),
