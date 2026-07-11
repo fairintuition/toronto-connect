@@ -572,7 +572,7 @@ class _HomeScreenState extends State<HomeScreen> {
         final events = snapshot.data!;
         
         return SizedBox(
-          height: 160,
+          height: 180,
           child: ListView.builder(
             scrollDirection: Axis.horizontal,
             itemCount: events.length,
@@ -640,9 +640,14 @@ class _HomeScreenState extends State<HomeScreen> {
                 'Date: ${event.startDate.toIso8601String().substring(5, 10)}',
                 style: const TextStyle(fontSize: 10, color: AppTheme.textSecondary),
               ),
-              Text(
-                event.cost,
-                style: const TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: AppTheme.primary),
+              Expanded(
+                child: Text(
+                  event.cost,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  textAlign: TextAlign.end,
+                  style: const TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: AppTheme.primary),
+                ),
               ),
             ],
           ),
@@ -831,7 +836,7 @@ class _HomeScreenState extends State<HomeScreen> {
             ),
             const SizedBox(height: 8),
             SizedBox(
-              height: 160,
+              height: 180,
               child: ListView.builder(
                 scrollDirection: Axis.horizontal,
                 itemCount: displayEvents.length,
