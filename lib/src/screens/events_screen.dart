@@ -102,6 +102,26 @@ class _EventsScreenState extends State<EventsScreen> {
     }
   }
 
+  Future<void> _openDirections(Event event) async {
+    String query;
+    if (event.latitude != null && event.longitude != null && event.latitude != 0.0 && event.longitude != 0.0) {
+      query = 'destination=${event.latitude},${event.longitude}';
+    } else {
+      query = 'destination=${Uri.encodeComponent('${event.title}, ${event.address}, ${event.city}')}';
+    }
+    final Uri url = Uri.parse('https://www.google.com/maps/dir/?api=1&$query');
+    try {
+      if (!await launchUrl(url, mode: LaunchMode.externalApplication)) {
+        throw Exception('Could not launch directions link');
+      }
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Failed to open directions: $e')),
+      );
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -611,21 +631,39 @@ class _EventsScreenState extends State<EventsScreen> {
                   ],
                 ),
                 const SizedBox(height: 20),
-                SizedBox(
-                  width: double.infinity,
-                  child: ElevatedButton.icon(
-                    onPressed: () => _launchEventLink(event.url),
-                    icon: const Icon(Icons.launch_rounded, size: 16),
-                    label: const Text('Open Official Event Site', style: TextStyle(fontWeight: FontWeight.bold)),
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: AppTheme.primary,
-                      foregroundColor: Colors.white,
-                      padding: const EdgeInsets.symmetric(vertical: 14),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(12),
+                Row(
+                  children: [
+                    Expanded(
+                      child: ElevatedButton.icon(
+                        onPressed: () => _launchEventLink(event.url),
+                        icon: const Icon(Icons.launch_rounded, size: 16),
+                        label: const Text('Event Site', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: AppTheme.primary,
+                          foregroundColor: Colors.white,
+                          padding: const EdgeInsets.symmetric(vertical: 14),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                        ),
                       ),
                     ),
-                  ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: OutlinedButton.icon(
+                        onPressed: () => _openDirections(event),
+                        icon: const Icon(Icons.map_rounded, size: 16, color: AppTheme.secondary),
+                        label: const Text('Get Directions', style: TextStyle(fontWeight: FontWeight.bold, color: AppTheme.secondary, fontSize: 13)),
+                        style: OutlinedButton.styleFrom(
+                          padding: const EdgeInsets.symmetric(vertical: 14),
+                          side: const BorderSide(color: AppTheme.secondary),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
               ],
             ),
