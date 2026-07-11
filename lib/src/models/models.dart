@@ -13,6 +13,7 @@ class Event {
   final String cost;
   final String url;
   final String scope; // 'community' or 'major'
+  final List<String> targetCommunities; // e.g. ['South Asian', 'Indian', 'Bangladeshi'] or ['General']
 
   Event({
     required this.id,
@@ -29,6 +30,7 @@ class Event {
     required this.cost,
     required this.url,
     this.scope = 'community',
+    this.targetCommunities = const ['General'],
   });
 
   factory Event.fromJson(Map<String, dynamic> json) {
@@ -40,6 +42,19 @@ class Event {
       } else if (json['category'] is String) {
         parsedCategories = [json['category']];
       }
+    }
+
+    // Parse target communities safely
+    List<String> parsedTargetCommunities = [];
+    if (json['target_communities'] != null) {
+      if (json['target_communities'] is List) {
+        parsedTargetCommunities = List<String>.from(json['target_communities']);
+      } else if (json['target_communities'] is String) {
+        parsedTargetCommunities = [json['target_communities']];
+      }
+    }
+    if (parsedTargetCommunities.isEmpty) {
+      parsedTargetCommunities = ['General'];
     }
 
     return Event(
@@ -57,6 +72,7 @@ class Event {
       cost: json['cost'] ?? '',
       url: json['url'] ?? '',
       scope: json['scope'] ?? 'community',
+      targetCommunities: parsedTargetCommunities,
     );
   }
 
@@ -76,6 +92,7 @@ class Event {
       'cost': cost,
       'url': url,
       'scope': scope,
+      'target_communities': targetCommunities,
     };
   }
 }

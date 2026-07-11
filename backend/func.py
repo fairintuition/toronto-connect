@@ -49,26 +49,30 @@ def fetch_events_via_gemini_search(model, target_cities):
     current_date = datetime.date.today().strftime("%Y-%m-%d")
     
     prompt = f"""
-    Search for upcoming public festivals, cultural events, community celebrations, concerts, and food markets in the Greater Toronto Area (GTA) cities: {cities_str}.
+    Search for actual upcoming public festivals, food events, concerts, professional sports games, and community gatherings in the Greater Toronto Area (GTA) cities: {cities_str}.
     Find events happening between {current_date} and the next 45 days.
     
     You must extract and structure the details for at least 15-20 distinct upcoming events.
-    For each event, verify that it is actually scheduled to occur and format the output strictly as a JSON array of objects with the following schema:
+    For each event, categorize it as either a local community event (scope: "community") or a major high-profile event like stadium concerts, pro sports matches, or major regional festivals (scope: "major").
+    
+    Format the output strictly as a JSON array of objects with the following schema:
     [
       {{
-        "id": "unique-hash-or-slug",
+        "id": "unique-slug-or-id",
         "title": "Official Event Title",
-        "description": "A concise, cleaned description of the event. Remove HTML tags, promo code strings, or messy texts.",
+        "description": "A concise description of the event. Remove markup or messy text.",
         "start_date": "YYYY-MM-DD",
         "end_date": "YYYY-MM-DD",
-        "location_name": "Venue name (e.g. Celebration Square, Exhibition Place)",
+        "location_name": "Venue Name (e.g. Scotiabank Arena, Celebration Square)",
         "address": "Street address of the venue",
-        "city": "City name (e.g., Mississauga, Toronto, Brampton)",
-        "latitude": 43.6532, // float coordinate or null if unknown
-        "longitude": -79.3832, // float coordinate or null if unknown
+        "city": "City name (e.g., Toronto, Brampton, Mississauga)",
+        "latitude": 43.6532, // float coordinate or null
+        "longitude": -79.3832, // float coordinate or null
         "category": ["Food", "Cultural", "Music", "Arts", "Sports", "Family", "Other"], // Choose suitable tags
         "cost": "Free or estimated admission cost details",
-        "url": "Official event url or citation link"
+        "url": "Official event website link",
+        "scope": "community", // "community" or "major"
+        "target_communities": ["South Asian", "Indian"] // List of target cultural, ethnic, or linguistic groups that this event specifically caters to or is organized by (e.g. ["South Asian", "Indian", "Bangladeshi"], ["East Asian", "Chinese"], ["Italian"], ["Greek"], ["Caribbean"], ["Filipino"]). Default to ["General"] if general audience.
       }}
     ]
 

@@ -75,7 +75,8 @@ def fetch_live_events():
         "category": ["Food", "Cultural", "Music", "Arts", "Sports", "Family", "Other"], // Choose suitable tags
         "cost": "Free or estimated admission cost details",
         "url": "Official event website link",
-        "scope": "community" // "community" or "major"
+        "scope": "community", // "community" or "major"
+        "target_communities": ["South Asian", "Indian"] // List of target cultural, ethnic, or linguistic groups that this event specifically caters to or is organized by (e.g. ["South Asian", "Indian", "Bangladeshi"], ["East Asian", "Chinese"], ["Italian"], ["Greek"], ["Caribbean"], ["Filipino"]). Default to ["General"] if general audience.
       }}
     ]
 
