@@ -2,6 +2,7 @@ import os
 import json
 import datetime
 import logging
+import urllib.request
 
 # Setup Logging
 logging.basicConfig(level=logging.INFO, format='%(asctime)s - %(levelname)s - %(message)s')
@@ -124,6 +125,132 @@ def purge_expired_events(events):
         else:
             active_events.append(e)
     return active_events
+
+def validate_url(url):
+    """Pings the event URL. Returns the URL if HTTP status is 200/201/301/302, else returns 'null'."""
+    if not url or url.lower() in ["null", "none", "n/a", ""]:
+        return "null"
+    
+    url = url.strip()
+    if not (url.startswith("http://") or url.startswith("https://")):
+        return "null"
+        
+    try:
+        req = urllib.request.Request(
+            url, 
+            headers={'User-Agent': 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36'}
+        )
+        with urllib.request.urlopen(req, timeout=2.0) as response:
+            status = response.status
+            if status in [200, 201, 301, 302]:
+                return url
+            else:
+                logging.warning(f"URL validation failed for {url} with status {status}")
+                return "null"
+    except Exception as e:
+        logging.warning(f"URL check exception for {url}: {e}")
+        return "null"
+
+def check_coordinates(lat, lng):
+    """Verify coordinates reside in the Greater Toronto Area (GTA) bounding box."""
+    if lat is None or lng is None:
+        return None, None
+    try:
+        lat = float(lat)
+        lng = float(lng)
+        # Bounding box for Greater Toronto Area (GTA)
+        if 43.3 <= lat <= 44.3 and -80.2 <= lng <= -78.5:
+            return lat, lng
+        else:
+            logging.warning(f"Coordinates outside GTA bounding box: ({lat}, {lng})")
+            return None, None
+    except (ValueError, TypeError):
+        return None, None
+
+def check_dates(start_date_str, end_date_str):
+    """Verify event start and end dates make chronological sense and are in the future."""
+    try:
+        today = datetime.date.today()
+        start_date = datetime.datetime.strptime(start_date_str, "%Y-%m-%d").date()
+        end_date = datetime.datetime.strptime(end_date_str, "%Y-%m-%d").date()
+        
+        if end_date < start_date:
+            logging.warning(f"Sanity check failed: end_date ({end_date}) is before start_date ({start_date})")
+            return False
+            
+        if end_date < today:
+            logging.warning(f"Sanity check failed: end_date ({end_date}) is in the past")
+            return False
+            
+        return True
+    except (ValueError, TypeError) as e:
+        logging.warning(f"Date parsing error: {e}")
+        return False
+
+def double_llm_verification(events):
+    """Call Gemini again with search grounding to review generated events and prune hallucinations."""
+    if not events:
+        return []
+    
+    validation_prompt = f"""
+    You are a data validation checker. Review the following JSON array of events for accuracy and real-world scheduling status:
+    {json.dumps(events, indent=2)}
+
+    Use Google Search grounding to verify the listed events.
+    For each event:
+    1. Verify if the event is actually scheduled to happen on the stated dates.
+    2. Remove any event that has been canceled, postponed, or is entirely hallucinated/made up.
+    
+    Return the updated JSON array with any invalid/hallucinated events removed.
+    Return ONLY the raw JSON array. Do not wrap it in markdown fences, and do not include extra conversational text.
+    """
+    
+    logging.info("Performing double LLM verification check...")
+    try:
+        response = gemini_client.models.generate_content(
+            model="gemini-2.5-flash",
+            contents=validation_prompt,
+            config=types.GenerateContentConfig(
+                tools=[types.Tool(google_search=types.GoogleSearch())]
+            )
+        )
+        text = response.text.strip()
+        
+        if text.startswith("```"):
+            lines = text.splitlines()
+            if lines[0].startswith("```json") or lines[0].startswith("```"):
+                text = "\n".join(lines[1:-1]) if lines[-1].startswith("```") else "\n".join(lines[1:])
+        
+        verified_events = json.loads(text)
+        logging.info(f"Double LLM check completed. Before: {len(events)}, After: {len(verified_events)}")
+        return verified_events
+    except Exception as e:
+        logging.error(f"Double LLM check failed: {e}. Falling back to original generated events list.")
+        return events
+
+def validate_and_clean_events(events):
+    """Run all validation pipelines on the events list."""
+    # 1. Run Double LLM Check
+    verified_events = double_llm_verification(events)
+    
+    # 2. Run Sanity and Boundary Filters
+    cleaned_events = []
+    for e in verified_events:
+        # Date Sanity check
+        if not check_dates(e.get("start_date"), e.get("end_date")):
+            continue
+            
+        # Coordinate Boundary check
+        lat, lng = check_coordinates(e.get("latitude"), e.get("longitude"))
+        e["latitude"] = lat
+        e["longitude"] = lng
+        
+        # URL HTTP validation check
+        e["url"] = validate_url(e.get("url"))
+        
+        cleaned_events.append(e)
+        
+    return cleaned_events
 
 def get_static_registry_data():
     """Generates the researched GTA static tourist registry data (Explore, Food, Stay)."""
@@ -557,11 +684,11 @@ def main():
         logging.error(f"OCI Local Config Authentication failed: {e}")
         return
 
-    # 2. Fetch and Clean Dynamic Events
+    # 2. Fetch, Clean, and Validate Dynamic Events
     events = fetch_live_events()
     if events:
-        active_events = purge_expired_events(events)
-        logging.info(f"Purged expired events. Final count: {len(active_events)}")
+        active_events = validate_and_clean_events(events)
+        logging.info(f"Validation pipeline completed. Uploading {len(active_events)} clean events.")
         
         # Prepare for upload
         events_json = json.dumps(active_events, indent=2, ensure_ascii=False)
