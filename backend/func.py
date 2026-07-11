@@ -53,6 +53,7 @@ def fetch_events_via_gemini_search(model, target_cities):
     Find events happening between {current_date} and the next 45 days.
     
     You must extract and structure the details for at least 15-20 distinct upcoming events.
+    For local community events, prioritize and search extensively for events catering to specific cultural communities such as Bangladeshi, Indian, and Chinese, while also including a general representation of other ethnic and general-audience community events.
     For each event, categorize it as either a local community event (scope: "community") or a major high-profile event like stadium concerts, pro sports matches, or major regional festivals (scope: "major").
     
     Format the output strictly as a JSON array of objects with the following schema:
