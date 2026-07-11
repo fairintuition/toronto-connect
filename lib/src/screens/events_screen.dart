@@ -631,29 +631,55 @@ class _EventsScreenState extends State<EventsScreen> {
                   ],
                 ),
                 const SizedBox(height: 20),
-                Row(
-                  children: [
-                    Expanded(
-                      child: ElevatedButton.icon(
-                        onPressed: () => _launchEventLink(event.url),
-                        icon: const Icon(Icons.launch_rounded, size: 16),
-                        label: const Text('Event Site', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: AppTheme.primary,
-                          foregroundColor: Colors.white,
-                          padding: const EdgeInsets.symmetric(vertical: 14),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(12),
+                (() {
+                  final bool hasValidUrl = event.url.isNotEmpty &&
+                      event.url.toLowerCase().trim() != 'null' &&
+                      event.url.toLowerCase().trim() != 'none' &&
+                      event.url.toLowerCase().trim() != 'n/a' &&
+                      !event.url.toLowerCase().trim().startsWith('no official');
+
+                  if (hasValidUrl) {
+                    return Row(
+                      children: [
+                        Expanded(
+                          child: ElevatedButton.icon(
+                            onPressed: () => _launchEventLink(event.url),
+                            icon: const Icon(Icons.launch_rounded, size: 16),
+                            label: const Text('Event Site', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: AppTheme.primary,
+                              foregroundColor: Colors.white,
+                              padding: const EdgeInsets.symmetric(vertical: 14),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(12),
+                              ),
+                            ),
                           ),
                         ),
-                      ),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: OutlinedButton.icon(
+                            onPressed: () => _openDirections(event),
+                            icon: const Icon(Icons.map_rounded, size: 16, color: AppTheme.secondary),
+                            label: const Text('Get Directions', style: TextStyle(fontWeight: FontWeight.bold, color: AppTheme.secondary, fontSize: 13)),
+                            style: OutlinedButton.styleFrom(
+                              padding: const EdgeInsets.symmetric(vertical: 14),
+                              side: const BorderSide(color: AppTheme.secondary),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(12),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
+                    );
+                  } else {
+                    return SizedBox(
+                      width: double.infinity,
                       child: OutlinedButton.icon(
                         onPressed: () => _openDirections(event),
                         icon: const Icon(Icons.map_rounded, size: 16, color: AppTheme.secondary),
-                        label: const Text('Get Directions', style: TextStyle(fontWeight: FontWeight.bold, color: AppTheme.secondary, fontSize: 13)),
+                        label: const Text('Get Directions (No Official Website)', style: TextStyle(fontWeight: FontWeight.bold, color: AppTheme.secondary, fontSize: 14)),
                         style: OutlinedButton.styleFrom(
                           padding: const EdgeInsets.symmetric(vertical: 14),
                           side: const BorderSide(color: AppTheme.secondary),
@@ -662,9 +688,9 @@ class _EventsScreenState extends State<EventsScreen> {
                           ),
                         ),
                       ),
-                    ),
-                  ],
-                ),
+                    );
+                  }
+                })(),
               ],
             ),
           ),
