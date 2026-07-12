@@ -24,8 +24,11 @@ class _EventsScreenState extends State<EventsScreen> {
   // Dual track: 'community' or 'major'
   String _activeScope = 'community'; 
 
-  // City community selector: 'All' or specific city
+  // City selector: 'All' or specific city
   String _selectedCity = 'All';
+  
+  // Target Community selector: 'All' or specific community/culture group
+  String _selectedCommunity = 'All';
 
   // Search & Filters
   String _searchQuery = '';
@@ -42,6 +45,20 @@ class _EventsScreenState extends State<EventsScreen> {
     'Richmond Hill',
     'Oakville',
     'Burlington',
+  ];
+
+  final List<String> _communitiesList = [
+    'All',
+    'Bangladeshi',
+    'Indian',
+    'Chinese',
+    'South Asian',
+    'East Asian',
+    'Italian',
+    'Greek',
+    'Caribbean',
+    'Filipino',
+    'Other',
   ];
 
   @override
@@ -159,6 +176,10 @@ class _EventsScreenState extends State<EventsScreen> {
 
           // 3. City Community Filter
           _buildCitySelectorChips(),
+          const SizedBox(height: 10),
+
+          // Target Community / Culture Filter (Only show or prioritize when scope is community)
+          _buildCommunitySelectorChips(),
           const SizedBox(height: 8),
 
           // 4. Proximity Switch
@@ -411,6 +432,58 @@ class _EventsScreenState extends State<EventsScreen> {
     );
   }
 
+  Widget _buildCommunitySelectorChips() {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16.0),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text(
+            'Select Target Cultural Community:',
+            style: TextStyle(fontSize: 11, color: AppTheme.textSecondary, fontWeight: FontWeight.bold),
+          ),
+          const SizedBox(height: 6),
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: Row(
+              children: _communitiesList.map((comm) {
+                final isSelected = _selectedCommunity == comm;
+                return Padding(
+                  padding: const EdgeInsets.only(right: 8.0),
+                  child: ChoiceChip(
+                    label: Text(comm == 'All' ? 'All Groups' : comm),
+                    selected: isSelected,
+                    onSelected: (selected) {
+                      if (selected) {
+                        setState(() {
+                          _selectedCommunity = comm;
+                        });
+                      }
+                    },
+                    selectedColor: AppTheme.accent.withOpacity(0.2),
+                    backgroundColor: AppTheme.surface,
+                    labelStyle: TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.bold,
+                      color: isSelected ? AppTheme.accent : AppTheme.textSecondary,
+                    ),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(30),
+                      side: BorderSide(
+                        color: isSelected ? AppTheme.accent : AppTheme.border,
+                        width: 1,
+                      ),
+                    ),
+                  ),
+                );
+              }).toList(),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _buildProximityToggle() {
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16.0),
@@ -455,6 +528,11 @@ class _EventsScreenState extends State<EventsScreen> {
     // 2. Filter by selected City/Community
     if (_selectedCity != 'All') {
       results = results.where((e) => e.city.toLowerCase() == _selectedCity.toLowerCase()).toList();
+    }
+
+    // Filter by selected Target Cultural Community
+    if (_selectedCommunity != 'All') {
+      results = results.where((e) => e.targetCommunities.any((tc) => tc.toLowerCase().trim() == _selectedCommunity.toLowerCase().trim())).toList();
     }
 
     // 3. Search query filter
