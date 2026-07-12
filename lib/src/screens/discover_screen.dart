@@ -145,6 +145,7 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
         child: Row(
           children: [
             _buildTabButton('Explore', Icons.explore_rounded),
+            _buildTabButton('Trip Plans', Icons.map_rounded),
             _buildTabButton('Food', Icons.restaurant_rounded),
             _buildTabButton('Stay', Icons.hotel_rounded),
           ],
@@ -244,11 +245,15 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
     if (_activeTab == 'Explore') {
       return [
         {'value': 'All', 'label': 'All Explore'},
-        {'value': 'Day Trips', 'label': 'Day Trips'},
-        {'value': '3-Day Trips', 'label': '3-Day Trips'},
-        {'value': '7-Day Trips', 'label': '7-Day Trips'},
         {'value': 'Landmarks', 'label': 'Landmarks'},
         {'value': 'Nature Trails', 'label': 'Nature Trails'},
+      ];
+    } else if (_activeTab == 'Trip Plans') {
+      return [
+        {'value': 'All', 'label': 'All Plans'},
+        {'value': 'Day Trips', 'label': '1-Day Trips'},
+        {'value': '3-Day Trips', 'label': '2-3 Day Trips'},
+        {'value': '7-Day Trips', 'label': '7-Day Trips'},
       ];
     } else if (_activeTab == 'Food') {
       return [
@@ -304,7 +309,11 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
   List<Place> _getPlacesForActiveTab(Map<String, List<Place>> registry) {
     switch (_activeTab) {
       case 'Explore':
-        return registry['explore'] ?? [];
+        final explore = registry['explore'] ?? [];
+        return explore.where((p) => p.subCategory == 'Landmarks' || p.subCategory == 'Nature Trails').toList();
+      case 'Trip Plans':
+        final explore = registry['explore'] ?? [];
+        return explore.where((p) => p.subCategory?.contains('Trips') ?? false).toList();
       case 'Food':
         return registry['food'] ?? [];
       case 'Stay':

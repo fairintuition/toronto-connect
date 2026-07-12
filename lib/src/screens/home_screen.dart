@@ -50,21 +50,6 @@ class _HomeScreenState extends State<HomeScreen> {
       });
     }
   }
-
-  Future<void> _launchLegacyTransitionLink() async {
-    final Uri url = Uri.parse('https://fairintuition.com/toronto-connect-upgrade');
-    try {
-      if (!await launchUrl(url, mode: LaunchMode.externalApplication)) {
-        throw Exception('Could not launch transition URL');
-      }
-    } catch (e) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Failed to open link: $e')),
-      );
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
     final weatherState = Provider.of<WeatherState>(context);
@@ -119,20 +104,12 @@ class _HomeScreenState extends State<HomeScreen> {
                 ),
                 const SizedBox(height: 12),
 
-                // 1. Weather Telemetry Header
-                _buildWeatherHeader(weatherState),
-                const SizedBox(height: 16),
-
                 // Personalized Recommendations
                 _buildPersonalizedEventsSection(weatherState),
 
                 // 2. Visitor / Resident Dashboard Toggle
                 _buildDashboardToggle(weatherState),
                 const SizedBox(height: 20),
-
-                // 3. Legacy Migration Promo Card
-                _buildPromoCard(),
-                const SizedBox(height: 24),
 
                 // 4. Dynamic Dashboard Content
                 _activeDashboardMode == 0 
@@ -143,54 +120,6 @@ class _HomeScreenState extends State<HomeScreen> {
             ),
           ),
         ),
-      ),
-    );
-  }
-
-  Widget _buildWeatherHeader(WeatherState weatherState) {
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: AppTheme.glassDecoration(
-        borderColor: weatherState.weatherColor.withOpacity(0.3),
-      ),
-      child: Row(
-        children: [
-          Icon(
-            weatherState.weatherIcon,
-            color: weatherState.weatherColor,
-            size: 40,
-          ),
-          const SizedBox(width: 16),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  '${weatherState.temperature.toStringAsFixed(1)}°C — ${weatherState.conditionLabel}',
-                  style: const TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  weatherState.weatherBannerNotice,
-                  style: const TextStyle(
-                    fontSize: 12,
-                    color: AppTheme.textSecondary,
-                  ),
-                ),
-              ],
-            ),
-          ),
-          IconButton(
-            onPressed: () {
-              weatherState.cycleWeather();
-            },
-            icon: Icon(Icons.refresh_rounded, color: weatherState.weatherColor),
-            tooltip: 'Simulate Weather Change',
-          ),
-        ],
       ),
     );
   }
@@ -244,77 +173,6 @@ class _HomeScreenState extends State<HomeScreen> {
             ],
           ),
         ),
-      ),
-    );
-  }
-
-  Widget _buildPromoCard() {
-    return Container(
-      width: double.infinity,
-      decoration: BoxDecoration(
-        gradient: AppTheme.primaryGradient,
-        borderRadius: BorderRadius.circular(16),
-        boxShadow: [
-          BoxShadow(
-            color: AppTheme.primary.withOpacity(0.3),
-            blurRadius: 10,
-            offset: const Offset(0, 4),
-          ),
-        ],
-      ),
-      child: Stack(
-        children: [
-          Positioned(
-            right: -20,
-            bottom: -20,
-            child: Icon(
-              Icons.upgrade_rounded,
-              size: 140,
-              color: Colors.white.withOpacity(0.15),
-            ),
-          ),
-          Padding(
-            padding: const EdgeInsets.all(20.0),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Text(
-                  'FIFA World Cup Legacy User?',
-                  style: TextStyle(
-                    color: Colors.white,
-                    fontSize: 18,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-                const SizedBox(height: 8),
-                const Text(
-                  'The legacy tournament app will expire soon. Transition directly to Toronto Connect for evergreen GTA guides and local events!',
-                  style: TextStyle(
-                    color: Color(0xFFEEEEEE),
-                    fontSize: 13,
-                    height: 1.4,
-                  ),
-                ),
-                const SizedBox(height: 14),
-                ElevatedButton(
-                  onPressed: _launchLegacyTransitionLink,
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: Colors.white,
-                    foregroundColor: AppTheme.primary,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(30),
-                    ),
-                    padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
-                  ),
-                  child: const Text(
-                    'Get New App Info',
-                    style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
       ),
     );
   }
