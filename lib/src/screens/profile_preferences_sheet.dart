@@ -30,6 +30,7 @@ class _ProfilePreferencesSheetState extends State<ProfilePreferencesSheet> {
     'Bangladeshi',
     'Indian',
     'Chinese',
+    'Middle Eastern',
     'South Asian',
     'East Asian',
     'Italian',

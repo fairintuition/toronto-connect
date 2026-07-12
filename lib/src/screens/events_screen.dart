@@ -52,6 +52,7 @@ class _EventsScreenState extends State<EventsScreen> {
     'Bangladeshi',
     'Indian',
     'Chinese',
+    'Middle Eastern',
     'South Asian',
     'East Asian',
     'Italian',
