@@ -535,8 +535,8 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
   }
 
   Future<void> _openDirections(Place place) async {
-    final String query = 'destination=${place.latitude},${place.longitude}';
-    final Uri url = Uri.parse('https://www.google.com/maps/dir/?api=1&$query');
+    final String query = Uri.encodeComponent('${place.title}, ${place.address}, ${place.city}');
+    final Uri url = Uri.parse('https://www.google.com/maps/dir/?api=1&destination=$query');
     try {
       if (!await launchUrl(url, mode: LaunchMode.externalApplication)) {
         throw Exception('Could not launch directions link');

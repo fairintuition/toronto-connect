@@ -124,13 +124,8 @@ class _EventsScreenState extends State<EventsScreen> {
   }
 
   Future<void> _openDirections(Event event) async {
-    String query;
-    if (event.latitude != null && event.longitude != null && event.latitude != 0.0 && event.longitude != 0.0) {
-      query = 'destination=${event.latitude},${event.longitude}';
-    } else {
-      query = 'destination=${Uri.encodeComponent('${event.title}, ${event.address}, ${event.city}')}';
-    }
-    final Uri url = Uri.parse('https://www.google.com/maps/dir/?api=1&$query');
+    final String query = Uri.encodeComponent('${event.title}, ${event.address}, ${event.city}');
+    final Uri url = Uri.parse('https://www.google.com/maps/dir/?api=1&destination=$query');
     try {
       if (!await launchUrl(url, mode: LaunchMode.externalApplication)) {
         throw Exception('Could not launch directions link');
