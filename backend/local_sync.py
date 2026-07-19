@@ -272,18 +272,6 @@ def get_static_registry_data():
     return {
       "explore": [
         {
-          "id": "cn-tower",
-          "title": "CN Tower",
-          "description": "Defining the Toronto skyline, the 553m CN Tower is Canada's premier landmark offering sweeping glass floors and lookouts.",
-          "address": "290 Bremner Blvd",
-          "city": "Toronto",
-          "latitude": 43.6426,
-          "longitude": -79.3871,
-          "category": "Explore",
-          "cost": "$45",
-          "sub_category": "Landmarks"
-        },
-        {
           "id": "niagara-falls",
           "title": "Niagara Falls & Clifton Hill",
           "description": "Canada's most iconic natural wonder. Marvel at the breathtaking Horseshoe Falls and explore the vibrant Clifton Hill district.",
@@ -293,6 +281,18 @@ def get_static_registry_data():
           "longitude": -79.0849,
           "category": "Explore",
           "cost": "Free (Viewing)",
+          "sub_category": "Landmarks"
+        },
+        {
+          "id": "cn-tower",
+          "title": "CN Tower",
+          "description": "Defining the Toronto skyline, the 553m CN Tower is Canada's premier landmark offering sweeping glass floors and lookouts.",
+          "address": "290 Bremner Blvd",
+          "city": "Toronto",
+          "latitude": 43.6426,
+          "longitude": -79.3871,
+          "category": "Explore",
+          "cost": "$45",
           "sub_category": "Landmarks"
         },
         {
