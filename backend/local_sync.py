@@ -112,22 +112,34 @@ def fetch_live_events():
         logging.error(f"Gemini event generation failed: {e}")
         return []
 
-def purge_expired_events(events):
-    """Purge expired events based on today's local date."""
+def merge_and_prune_events(existing_events, new_events):
+    """Merge existing and new events by unique 'id' and prune events older than 90 days."""
+    merged = {e["id"]: e for e in existing_events}
+    for e in new_events:
+        merged[e["id"]] = e
+        
     today = datetime.date.today()
-    active_events = []
-    for e in events:
+    three_months_ago = today - datetime.timedelta(days=90)
+    
+    active_and_history = []
+    for e in merged.values():
         end_date_str = e.get("end_date") or e.get("start_date")
         if end_date_str:
             try:
                 end_date = datetime.datetime.strptime(end_date_str, "%Y-%m-%d").date()
-                if end_date >= today:
-                    active_events.append(e)
+                if end_date >= three_months_ago:
+                    active_and_history.append(e)
             except ValueError:
-                active_events.append(e) # Keep if unparseable to avoid losing data
+                active_and_history.append(e)
         else:
-            active_events.append(e)
-    return active_events
+            active_and_history.append(e)
+            
+    try:
+        active_and_history.sort(key=lambda x: x.get("start_date", ""), reverse=True)
+    except Exception:
+        pass
+        
+    return active_and_history
 
 def validate_url(url):
     """Pings the event URL. Returns the URL if HTTP status is 200/201/301/302, else returns 'null'."""
@@ -688,10 +700,20 @@ def main():
         return
 
     # 2. Fetch, Clean, and Validate Dynamic Events
-    events = fetch_live_events()
-    if events:
-        active_events = validate_and_clean_events(events)
-        logging.info(f"Validation pipeline completed. Uploading {len(active_events)} clean events.")
+    existing_events = []
+    try:
+        response = oci_client.get_object(namespace, BUCKET_NAME, EVENTS_FILE_NAME)
+        existing_json = response.data.text
+        existing_events = json.loads(existing_json)
+        logging.info(f"Retrieved {len(existing_events)} existing events from OCI.")
+    except Exception as e:
+        logging.warning(f"No existing events file found or failed to read: {e}. Starting fresh.")
+
+    new_events = fetch_live_events()
+    if new_events:
+        validated_new_events = validate_and_clean_events(new_events)
+        active_events = merge_and_prune_events(existing_events, validated_new_events)
+        logging.info(f"Validation & merge completed. Final rolling event list count: {len(active_events)}")
         
         # Prepare for upload
         events_json = json.dumps(active_events, indent=2, ensure_ascii=False)

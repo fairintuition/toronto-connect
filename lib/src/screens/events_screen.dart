@@ -34,6 +34,7 @@ class _EventsScreenState extends State<EventsScreen> {
   String _searchQuery = '';
   DateTime? _selectedDate;
   bool _sortByProximity = false;
+  bool _showHistory = false;
 
   final List<String> _citiesList = [
     'All',
@@ -498,24 +499,51 @@ class _EventsScreenState extends State<EventsScreen> {
               Icon(Icons.near_me_rounded, 
                   size: 14, 
                   color: _sortByProximity ? AppTheme.secondary : AppTheme.textSecondary),
-              const SizedBox(width: 6),
+              const SizedBox(width: 4),
               const Text(
-                'Sort by closest distance',
-                style: TextStyle(fontSize: 12, color: AppTheme.textSecondary),
+                'Closest distance',
+                style: TextStyle(fontSize: 11, color: AppTheme.textSecondary, fontWeight: FontWeight.bold),
+              ),
+              Transform.scale(
+                scale: 0.8,
+                child: Switch.adaptive(
+                  value: _sortByProximity,
+                  activeColor: AppTheme.secondary,
+                  onChanged: (val) {
+                    if (val && _currentPosition == null) {
+                      _initUserLocation();
+                    }
+                    setState(() {
+                      _sortByProximity = val;
+                    });
+                  },
+                ),
               ),
             ],
           ),
-          Switch.adaptive(
-            value: _sortByProximity,
-            activeColor: AppTheme.secondary,
-            onChanged: (val) {
-              if (val && _currentPosition == null) {
-                _initUserLocation();
-              }
-              setState(() {
-                _sortByProximity = val;
-              });
-            },
+          Row(
+            children: [
+              Icon(Icons.history_rounded, 
+                  size: 14, 
+                  color: _showHistory ? AppTheme.accent : AppTheme.textSecondary),
+              const SizedBox(width: 4),
+              const Text(
+                'Past 3 Months',
+                style: TextStyle(fontSize: 11, color: AppTheme.textSecondary, fontWeight: FontWeight.bold),
+              ),
+              Transform.scale(
+                scale: 0.8,
+                child: Switch.adaptive(
+                  value: _showHistory,
+                  activeColor: AppTheme.accent,
+                  onChanged: (val) {
+                    setState(() {
+                      _showHistory = val;
+                    });
+                  },
+                ),
+              ),
+            ],
           ),
         ],
       ),
@@ -525,13 +553,15 @@ class _EventsScreenState extends State<EventsScreen> {
   List<Event> _applyFilters(List<Event> events) {
     List<Event> results = List.from(events);
 
-    // Filter out past/expired events based on local date
-    final now = DateTime.now();
-    final todayMidnight = DateTime(now.year, now.month, now.day);
-    results = results.where((e) {
-      final normalizedEventEnd = DateTime(e.endDate.year, e.endDate.month, e.endDate.day);
-      return normalizedEventEnd.isAfter(todayMidnight) || normalizedEventEnd.isAtSameMomentAs(todayMidnight);
-    }).toList();
+    // Filter out past/expired events based on local date (unless _showHistory is enabled)
+    if (!_showHistory) {
+      final now = DateTime.now();
+      final todayMidnight = DateTime(now.year, now.month, now.day);
+      results = results.where((e) {
+        final normalizedEventEnd = DateTime(e.endDate.year, e.endDate.month, e.endDate.day);
+        return normalizedEventEnd.isAfter(todayMidnight) || normalizedEventEnd.isAtSameMomentAs(todayMidnight);
+      }).toList();
+    }
 
     // 1. Filter by Scope (community vs major)
     results = results.where((e) => e.scope == _activeScope).toList();

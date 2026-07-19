@@ -259,30 +259,34 @@ def upload_to_object_storage(client, namespace, bucket_name, object_name, data_b
         logging.error(f"Failed to upload to Object Storage: {e}")
         return False
 
-def purge_expired_events(events):
-    """Filter out events where the end_date has already passed relative to Toronto local time."""
+def merge_and_prune_events(existing_events, new_events):
+    """Merge existing and new events by unique 'id' and prune events older than 90 days."""
+    merged = {e["id"]: e for e in existing_events}
+    for e in new_events:
+        merged[e["id"]] = e
+        
     today = datetime.date.today()
-    active_events = []
+    three_months_ago = today - datetime.timedelta(days=90)
     
-    for event in events:
-        end_date_str = event.get("end_date")
-        if not end_date_str:
-            end_date_str = event.get("start_date")
-            
+    active_and_history = []
+    for e in merged.values():
+        end_date_str = e.get("end_date") or e.get("start_date")
         if end_date_str:
             try:
                 end_date = datetime.datetime.strptime(end_date_str, "%Y-%m-%d").date()
-                if end_date >= today:
-                    active_events.append(event)
-                else:
-                    logging.info(f"Purging expired event: {event.get('title')} (Ended on {end_date_str})")
+                if end_date >= three_months_ago:
+                    active_and_history.append(e)
             except ValueError:
-                # If date format is corrupt, keep it or skip it? Let's keep it to avoid losing valid data
-                active_events.append(event)
+                active_and_history.append(e)
         else:
-            active_events.append(event)
+            active_and_history.append(e)
             
-    return active_events
+    try:
+        active_and_history.sort(key=lambda x: x.get("start_date", ""), reverse=True)
+    except Exception:
+        pass
+        
+    return active_and_history
 
 def handler(ctx, data=None):
     """FDK entrypoint handler."""
@@ -317,18 +321,29 @@ def handler(ctx, data=None):
         if not events:
             raise RuntimeError("No events could be retrieved from the pipeline.")
             
-        # Clean, validate, and purge events
-        clean_events = validate_and_clean_events(events, model)
-        logging.info(f"Active validated events count: {len(clean_events)}")
+        # Authenticate with OCI
+        oci_client = get_object_storage_client()
+        namespace = oci_client.get_namespace().data
+
+        # Read existing events from OCI bucket
+        existing_events = []
+        try:
+            res_obj = oci_client.get_object(namespace, bucket_name, object_name)
+            existing_events = json.loads(res_obj.data.text)
+            logging.info(f"Found {len(existing_events)} existing events in OCI.")
+        except Exception as e:
+            logging.warning(f"Failed to read existing events from bucket (likely does not exist yet): {e}")
+
+        # Clean and validate new fetched events
+        validated_new_events = validate_and_clean_events(events, model)
+        
+        # Merge and prune to rolling 3-month history
+        active_events = merge_and_prune_events(existing_events, validated_new_events)
+        logging.info(f"Validation & merge completed. Final rolling event list count: {len(active_events)}")
         
         # Prepare data for upload
-        json_data = json.dumps(clean_events, indent=2, ensure_ascii=False)
+        json_data = json.dumps(active_events, indent=2, ensure_ascii=False)
         data_bytes = json_data.encode('utf-8')
-        
-        # Authenticate with OCI and upload
-        oci_client = get_object_storage_client()
-        # Retrieve the namespace for Object Storage
-        namespace = oci_client.get_namespace().data
         
         upload_success = upload_to_object_storage(oci_client, namespace, bucket_name, object_name, data_bytes)
         
@@ -367,8 +382,16 @@ if __name__ == "__main__":
             model = get_gemini_client(api_key)
             cities = ["Toronto", "Mississauga", "Brampton"]
             results = fetch_events_via_gemini_search(model, cities)
-            active_results = validate_and_clean_events(results, model)
-            print(f"Retrieved {len(active_results)} active validated events. Sample title: '{active_results[0]['title']}'")
+            existing_results = []
+            if os.path.exists("gta_events_test.json"):
+                try:
+                    with open("gta_events_test.json", "r") as f:
+                        existing_results = json.load(f)
+                except Exception:
+                    pass
+            validated_new = validate_and_clean_events(results, model)
+            active_results = merge_and_prune_events(existing_results, validated_new)
+            print(f"Retrieved & merged {len(active_results)} rolling events. Sample title: '{active_results[0]['title']}'")
             # Write to a local test file
             with open("gta_events_test.json", "w") as f:
                 json.dump(active_results, f, indent=2)
