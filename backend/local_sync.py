@@ -284,15 +284,15 @@ def get_static_registry_data():
           "sub_category": "Landmarks"
         },
         {
-          "id": "mississauga-square",
-          "title": "Celebration Square",
-          "description": "Mississauga's premier public plaza hosting massive community cultural food festivals, concerts, and winter ice skating.",
-          "address": "300 City Centre Dr",
-          "city": "Mississauga",
-          "latitude": 43.5886,
-          "longitude": -79.6444,
+          "id": "niagara-falls",
+          "title": "Niagara Falls & Clifton Hill",
+          "description": "Canada's most iconic natural wonder. Marvel at the breathtaking Horseshoe Falls and explore the vibrant Clifton Hill district.",
+          "address": "6650 Niagara River Pkwy",
+          "city": "Niagara Falls",
+          "latitude": 43.0896,
+          "longitude": -79.0849,
           "category": "Explore",
-          "cost": "Free",
+          "cost": "Free (Viewing)",
           "sub_category": "Landmarks"
         },
         {
@@ -308,6 +308,114 @@ def get_static_registry_data():
           "sub_category": "Landmarks"
         },
         {
+          "id": "casa-loma",
+          "title": "Casa Loma Castle",
+          "description": "Explore Toronto's majestic gothic revival castle, featuring 98 rooms, secret passages, towers, and beautiful estate gardens.",
+          "address": "1 Austin Terrace",
+          "city": "Toronto",
+          "latitude": 43.6780,
+          "longitude": -79.4094,
+          "category": "Explore",
+          "cost": "$40",
+          "sub_category": "Landmarks"
+        },
+        {
+          "id": "distillery-district",
+          "title": "The Distillery Historic District",
+          "description": "A charming pedestrian-only village featuring the largest collection of Victorian-era industrial architecture, art galleries, and cafes.",
+          "address": "55 Mill St",
+          "city": "Toronto",
+          "latitude": 43.6503,
+          "longitude": -79.3596,
+          "category": "Explore",
+          "cost": "Free",
+          "sub_category": "Landmarks"
+        },
+        {
+          "id": "royal-ontario-museum",
+          "title": "Royal Ontario Museum (ROM)",
+          "description": "Canada's largest museum showcasing art, culture, and natural history, wrapped in the iconic futuristic 'Michael Lee-Chin Crystal' architecture.",
+          "address": "100 Queens Park",
+          "city": "Toronto",
+          "latitude": 43.6677,
+          "longitude": -79.3948,
+          "category": "Explore",
+          "cost": "$23",
+          "sub_category": "Landmarks"
+        },
+        {
+          "id": "aga-khan-museum",
+          "title": "Aga Khan Museum",
+          "description": "A masterpiece of modern architecture hosting Islamic art and culture, set within serene parklands and reflecting pools.",
+          "address": "77 Wynford Dr",
+          "city": "Toronto",
+          "latitude": 43.7250,
+          "longitude": -79.3320,
+          "category": "Explore",
+          "cost": "$20",
+          "sub_category": "Landmarks"
+        },
+        {
+          "id": "art-gallery-of-ontario",
+          "title": "Art Gallery of Ontario (AGO)",
+          "description": "One of North America's most distinguished art museums, featuring a stunning wood-and-glass facade designed by Frank Gehry.",
+          "address": "317 Dundas St W",
+          "city": "Toronto",
+          "latitude": 43.6536,
+          "longitude": -79.3925,
+          "category": "Explore",
+          "cost": "$30",
+          "sub_category": "Landmarks"
+        },
+        {
+          "id": "toronto-zoo",
+          "title": "Toronto Zoo",
+          "description": "Explore Canada's largest zoo, spanning 710 acres in Scarborough with over 5,000 animals grouped by geographic regions.",
+          "address": "2000 Meadowvale Rd",
+          "city": "Toronto",
+          "latitude": 43.8201,
+          "longitude": -79.1829,
+          "category": "Explore",
+          "cost": "$29",
+          "sub_category": "Landmarks"
+        },
+        {
+          "id": "mississauga-square",
+          "title": "Celebration Square",
+          "description": "Mississauga's premier public plaza hosting massive community cultural food festivals, concerts, and winter ice skating.",
+          "address": "300 City Centre Dr",
+          "city": "Mississauga",
+          "latitude": 43.5886,
+          "longitude": -79.6444,
+          "category": "Explore",
+          "cost": "Free",
+          "sub_category": "Landmarks"
+        },
+        {
+          "id": "thermea-spa-whitby",
+          "title": "Thermea Spa Village",
+          "description": "Massive outdoor Scandinavian thermotherapy wellness village featuring thermal baths, saunas, and massage pavilions in Whitby.",
+          "address": "4015 Cochrane St",
+          "city": "Whitby",
+          "latitude": 43.9100,
+          "longitude": -78.9600,
+          "category": "Explore",
+          "cost": "$115",
+          "sub_category": "Landmarks"
+        },
+        {
+          "id": "parkwood-estate-oshawa",
+          "title": "Parkwood Estate National Historic Site",
+          "description": "Stunning 55-room heritage grand mansion and architectural formal gardens of auto entrepreneur RS McLaughlin in Oshawa.",
+          "address": "270 Simcoe St N",
+          "city": "Oshawa",
+          "latitude": 43.9030,
+          "longitude": -78.8680,
+          "category": "Explore",
+          "cost": "$15",
+          "sub_category": "Landmarks"
+        },
+        {
           "id": "canada-wonderland",
           "title": "Canada's Wonderland Day Trip",
           "description": "Canada's premier theme park featuring massive coasters like Leviathan, Yukon Striker, and a large water park in Vaughan.",
@@ -320,18 +428,6 @@ def get_static_registry_data():
           "sub_category": "Day Trips"
         },
         {
-          "id": "scarborough-bluffs",
-          "title": "Scarborough Bluffs Park",
-          "description": "Scenic white geological cliffs stretching 15km along the waterfront, offering beach hikes and parks.",
-          "address": "1 Bluffers Park Rd",
-          "city": "Toronto",
-          "latitude": 43.7032,
-          "longitude": -79.2274,
-          "category": "Explore",
-          "cost": "Free",
-          "sub_category": "Nature Trails"
-        },
-        {
           "id": "toronto-islands-ferry",
           "title": "Toronto Islands Day Trip",
           "description": "Take a short ferry ride to a car-free island paradise featuring sandy beaches, bike rentals, and boardwalks.",
@@ -341,6 +437,18 @@ def get_static_registry_data():
           "longitude": -79.3780,
           "category": "Explore",
           "cost": "$9 ferry",
+          "sub_category": "Day Trips"
+        },
+        {
+          "id": "pickering-museum-village",
+          "title": "Pickering Museum Day Trip",
+          "description": "Step back in time at this living history museum featuring 19 heritage buildings, gardens, and blacksmith shops.",
+          "address": "2365 Concession Road 6",
+          "city": "Pickering",
+          "latitude": 43.9160,
+          "longitude": -79.0720,
+          "category": "Explore",
+          "cost": "$10",
           "sub_category": "Day Trips"
         },
         {
@@ -366,6 +474,18 @@ def get_static_registry_data():
           "category": "Explore",
           "cost": "Free access",
           "sub_category": "7-Day Trips"
+        },
+        {
+          "id": "scarborough-bluffs",
+          "title": "Scarborough Bluffs Park",
+          "description": "Scenic white geological cliffs stretching 15km along the waterfront, offering beach hikes and parks.",
+          "address": "1 Bluffers Park Rd",
+          "city": "Toronto",
+          "latitude": 43.7032,
+          "longitude": -79.2274,
+          "category": "Explore",
+          "cost": "Free",
+          "sub_category": "Nature Trails"
         },
         {
           "id": "port-credit-lighthouse",
@@ -404,42 +524,6 @@ def get_static_registry_data():
           "sub_category": "Nature Trails"
         },
         {
-          "id": "pickering-museum-village",
-          "title": "Pickering Museum Day Trip",
-          "description": "Step back in time at this living history museum featuring 19 heritage buildings, gardens, and blacksmith shops.",
-          "address": "2365 Concession Road 6",
-          "city": "Pickering",
-          "latitude": 43.9160,
-          "longitude": -79.0720,
-          "category": "Explore",
-          "cost": "$10",
-          "sub_category": "Day Trips"
-        },
-        {
-          "id": "thermea-spa-whitby",
-          "title": "Thermea Spa Village",
-          "description": "Massive outdoor Scandinavian thermotherapy wellness village featuring thermal baths, saunas, and massage pavilions in Whitby.",
-          "address": "4015 Cochrane St",
-          "city": "Whitby",
-          "latitude": 43.9100,
-          "longitude": -78.9600,
-          "category": "Explore",
-          "cost": "$115",
-          "sub_category": "Landmarks"
-        },
-        {
-          "id": "parkwood-estate-oshawa",
-          "title": "Parkwood Estate National Historic Site",
-          "description": "Stunning 55-room heritage grand mansion and architectural formal gardens of auto entrepreneur RS McLaughlin in Oshawa.",
-          "address": "270 Simcoe St N",
-          "city": "Oshawa",
-          "latitude": 43.9030,
-          "longitude": -78.8680,
-          "category": "Explore",
-          "cost": "$15",
-          "sub_category": "Landmarks"
-        },
-        {
           "id": "lakeview-park-oshawa",
           "title": "Lakeview Park & Beach",
           "description": "Beautiful mature waterfront park in Oshawa featuring sand beaches, historical museums, and connections to the Waterfront Trail.",
@@ -447,6 +531,18 @@ def get_static_registry_data():
           "city": "Oshawa",
           "latitude": 43.8580,
           "longitude": -78.8250,
+          "category": "Explore",
+          "cost": "Free",
+          "sub_category": "Nature Trails"
+        },
+        {
+          "id": "high-park-toronto",
+          "title": "High Park Trails & Gardens",
+          "description": "Toronto's premier municipal park featuring beautiful cherry blossom walks, nature trails, Grenadier Pond, and a zoo.",
+          "address": "1873 Bloor St W",
+          "city": "Toronto",
+          "latitude": 43.6468,
+          "longitude": -79.4629,
           "category": "Explore",
           "cost": "Free",
           "sub_category": "Nature Trails"
