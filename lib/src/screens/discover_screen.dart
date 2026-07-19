@@ -94,16 +94,7 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
                 final rawPlaces = _getPlacesForActiveTab(registry);
                 final filteredPlaces = _applyFilters(rawPlaces);
                 
-                // Rank by proximity if user position is resolved
-                final finalPlaces = _currentPosition != null
-                    ? _locationService.rankByProximity<Place>(
-                        items: filteredPlaces,
-                        userLat: _currentPosition!.latitude,
-                        userLng: _currentPosition!.longitude,
-                        getLat: (p) => p.latitude,
-                        getLng: (p) => p.longitude,
-                      )
-                    : filteredPlaces;
+                final finalPlaces = filteredPlaces;
 
                 if (finalPlaces.isEmpty) {
                   return const Center(
