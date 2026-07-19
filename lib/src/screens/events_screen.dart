@@ -525,6 +525,14 @@ class _EventsScreenState extends State<EventsScreen> {
   List<Event> _applyFilters(List<Event> events) {
     List<Event> results = List.from(events);
 
+    // Filter out past/expired events based on local date
+    final now = DateTime.now();
+    final todayMidnight = DateTime(now.year, now.month, now.day);
+    results = results.where((e) {
+      final normalizedEventEnd = DateTime(e.endDate.year, e.endDate.month, e.endDate.day);
+      return normalizedEventEnd.isAfter(todayMidnight) || normalizedEventEnd.isAtSameMomentAs(todayMidnight);
+    }).toList();
+
     // 1. Filter by Scope (community vs major)
     results = results.where((e) => e.scope == _activeScope).toList();
 

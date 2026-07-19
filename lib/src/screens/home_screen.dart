@@ -426,8 +426,23 @@ class _HomeScreenState extends State<HomeScreen> {
           );
         }
 
+        final now = DateTime.now();
+        final todayMidnight = DateTime(now.year, now.month, now.day);
+        
         // Filter events of interest to residents (Sports, Community, Cultural)
-        final events = snapshot.data!;
+        final events = snapshot.data!.where((e) {
+          final normalizedEventEnd = DateTime(e.endDate.year, e.endDate.month, e.endDate.day);
+          return normalizedEventEnd.isAfter(todayMidnight) || normalizedEventEnd.isAtSameMomentAs(todayMidnight);
+        }).toList();
+
+        if (events.isEmpty) {
+          return Container(
+            height: 120,
+            alignment: Alignment.center,
+            decoration: AppTheme.glassDecoration(),
+            child: const Text('No active local events found in registry.'),
+          );
+        }
         
         return SizedBox(
           height: 180,
