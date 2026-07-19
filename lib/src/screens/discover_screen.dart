@@ -290,8 +290,11 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
       return [
         {'value': 'All', 'label': 'All Food'},
         {'value': 'South Asian', 'label': 'South Asian'},
+        {'value': 'Bangladeshi', 'label': 'Bangladeshi'},
         {'value': 'East Asian', 'label': 'East Asian'},
         {'value': 'Halal District', 'label': 'Halal District'},
+        {'value': 'European', 'label': 'European'},
+        {'value': 'Mexican', 'label': 'Mexican'},
         {'value': 'Pubs & Patios', 'label': 'Pubs & Patios'},
       ];
     } else {
