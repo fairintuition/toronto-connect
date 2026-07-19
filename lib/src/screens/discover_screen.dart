@@ -27,6 +27,7 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
   // Search & Filter state
   String _searchQuery = '';
   String _activeFilterTag = 'All';
+  bool _sortByProximity = false;
 
   @override
   void initState() {
@@ -94,7 +95,15 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
                 final rawPlaces = _getPlacesForActiveTab(registry);
                 final filteredPlaces = _applyFilters(rawPlaces);
                 
-                final finalPlaces = filteredPlaces;
+                final finalPlaces = (_sortByProximity && _currentPosition != null)
+                    ? _locationService.rankByProximity<Place>(
+                        items: filteredPlaces,
+                        userLat: _currentPosition!.latitude,
+                        userLng: _currentPosition!.longitude,
+                        getLat: (p) => p.latitude,
+                        getLng: (p) => p.longitude,
+                      )
+                    : filteredPlaces;
 
                 if (finalPlaces.isEmpty) {
                   return const Center(
@@ -227,6 +236,36 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
                 return _buildFilterTag(chip['value']!, chip['label']!);
               }).toList(),
             ),
+          ),
+          const SizedBox(height: 8),
+          
+          // Proximity Sorting Switch Toggle
+          Row(
+            children: [
+              Icon(Icons.near_me_rounded, 
+                  size: 14, 
+                  color: _sortByProximity ? AppTheme.secondary : AppTheme.textSecondary),
+              const SizedBox(width: 4),
+              const Text(
+                'Closest distance',
+                style: TextStyle(fontSize: 11, color: AppTheme.textSecondary, fontWeight: FontWeight.bold),
+              ),
+              Transform.scale(
+                scale: 0.8,
+                child: Switch.adaptive(
+                  value: _sortByProximity,
+                  activeColor: AppTheme.secondary,
+                  onChanged: (val) {
+                    if (val && _currentPosition == null) {
+                      _initUserLocation();
+                    }
+                    setState(() {
+                      _sortByProximity = val;
+                    });
+                  },
+                ),
+              ),
+            ],
           ),
         ],
       ),
