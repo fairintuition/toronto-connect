@@ -82,7 +82,7 @@ def fetch_events_via_gemini_search(model, target_cities):
     
     logging.info("Calling Gemini API with Google Search grounding...")
     try:
-        res = model.generate_content(prompt)
+        res = model.generate_content(prompt, request_options={"timeout": 120})
         text_content = res.text.strip()
         
         # Strip markdown code blocks if the model ignored instructions and returned them
@@ -180,7 +180,7 @@ def double_llm_verification(events, model):
     
     logging.info("Performing double LLM verification check...")
     try:
-        res = model.generate_content(validation_prompt)
+        res = model.generate_content(validation_prompt, request_options={"timeout": 120})
         text = res.text.strip()
         
         if text.startswith("```"):

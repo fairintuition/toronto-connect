@@ -41,7 +41,10 @@ if not GEMINI_KEY:
     exit(1)
 
 # Initialize Gemini Client
-gemini_client = genai.Client(api_key=GEMINI_KEY)
+gemini_client = genai.Client(
+    api_key=GEMINI_KEY,
+    http_options=types.HttpOptions(timeout=120000)
+)
 
 def fetch_live_events():
     """Discover real events across the GTA using Google Search grounding."""
