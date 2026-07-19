@@ -609,6 +609,18 @@ def get_static_registry_data():
           "sub_category": "South Asian"
         },
         {
+          "id": "karahi-point-finch",
+          "title": "Karahi Point",
+          "description": "Renowned for its Lahore-style sizzling chicken and goat karahis cooked in fresh ginger, garlic, and spices. Google Rating: 4.3★",
+          "address": "2201 Finch Ave W",
+          "city": "Toronto",
+          "latitude": 43.7542,
+          "longitude": -79.5447,
+          "category": "Food",
+          "cost": "$22",
+          "sub_category": "South Asian"
+        },
+        {
           "id": "ghoroaa-prime",
           "title": "Ghoroaa Prime Restaurant",
           "description": "Legendary Danforth venue serving authentic Bangladeshi kacchi biryani, bhuna khichuri, and traditional fish curries. Google Rating: 4.2★",
@@ -630,6 +642,18 @@ def get_static_registry_data():
           "longitude": -79.2942,
           "category": "Food",
           "cost": "$20",
+          "sub_category": "Bangladeshi"
+        },
+        {
+          "id": "sultans-dine-danforth",
+          "title": "Sultans Dine",
+          "description": "Renowned Bangladeshi venue famous for its rich and aromatic mutton kacchi biryani, chicken roast, and traditional borhani. Google Rating: 4.1★",
+          "address": "2962 Danforth Ave",
+          "city": "Toronto",
+          "latitude": 43.6902,
+          "longitude": -79.2908,
+          "category": "Food",
+          "cost": "$16",
           "sub_category": "Bangladeshi"
         },
         {
@@ -669,6 +693,18 @@ def get_static_registry_data():
           "sub_category": "East Asian"
         },
         {
+          "id": "sansotei-ramen-dundas",
+          "title": "Sansotei Ramen",
+          "description": "Exceptionally popular Japanese noodle house famous for its rich, creamy tonkotsu pork bone broth and fresh thick ramen noodles. Google Rating: 4.5★",
+          "address": "179 Dundas St W",
+          "city": "Toronto",
+          "latitude": 43.6548,
+          "longitude": -79.3858,
+          "category": "Food",
+          "cost": "$16",
+          "sub_category": "East Asian"
+        },
+        {
           "id": "paramount-mississauga",
           "title": "Paramount Fine Foods",
           "description": "Popular Halal venue serving freshly baked pita bread, chicken shawarma wraps, and traditional Middle Eastern charcoal grills. Google Rating: 4.1★",
@@ -690,6 +726,18 @@ def get_static_registry_data():
           "longitude": -79.3973,
           "category": "Food",
           "cost": "$25",
+          "sub_category": "Halal District"
+        },
+        {
+          "id": "roman-zaman-mississauga",
+          "title": "Roman Zaman",
+          "description": "Authentic Syrian restaurant featuring traditional Middle Eastern decor, famous for cherry kababs, mixed grills, and fresh hot bread. Google Rating: 4.3★",
+          "address": "325 Central Pkwy W",
+          "city": "Mississauga",
+          "latitude": 43.5795,
+          "longitude": -79.6455,
+          "category": "Food",
+          "cost": "$24",
           "sub_category": "Halal District"
         },
         {
@@ -717,6 +765,18 @@ def get_static_registry_data():
           "sub_category": "European"
         },
         {
+          "id": "gusto-101-toronto",
+          "title": "Gusto 101",
+          "description": "Trendy Southern Italian trattoria serving freshly tossed pasta, wood-fired pizza, and house wines on a retractable rooftop patio. Google Rating: 4.4★",
+          "address": "101 Portland St",
+          "city": "Toronto",
+          "latitude": 43.6450,
+          "longitude": -79.4026,
+          "category": "Food",
+          "cost": "$25",
+          "sub_category": "European"
+        },
+        {
           "id": "el-catrin-distillery",
           "title": "El Catrin Destileria",
           "description": "Lively Mexican venue in Toronto's historic Distillery District, serving premium mezcal cocktails and gourmet street tacos on a giant heated patio. Google Rating: 4.3★",
@@ -738,6 +798,18 @@ def get_static_registry_data():
           "longitude": -79.3907,
           "category": "Food",
           "cost": "$22",
+          "sub_category": "Mexican"
+        },
+        {
+          "id": "campechano-adelaide",
+          "title": "Campechano Taqueria",
+          "description": "Highly regarded, cozy Mexican spot serving authentic street-style steak, pork, and fish tacos on fresh house-pressed corn tortillas. Google Rating: 4.5★",
+          "address": "504 Adelaide St W",
+          "city": "Toronto",
+          "latitude": 43.6453,
+          "longitude": -79.4013,
+          "category": "Food",
+          "cost": "$18",
           "sub_category": "Mexican"
         },
         {
