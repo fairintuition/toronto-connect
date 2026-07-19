@@ -59,7 +59,7 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
               showSyncSettings(context, onSyncCompleted: () {
                 if (mounted) {
                   setState(() {
-                    _registryFuture = _apiService.fetchStaticRegistry();
+                    _registryFuture = _apiService.fetchStaticRegistry(forceRefresh: true);
                   });
                 }
               });
@@ -339,6 +339,13 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
     if (_activeFilterTag != 'All') {
       results = results.where((p) => p.subCategory == _activeFilterTag).toList();
     }
+
+    // 3. Sort by rank (popularity) if available
+    results.sort((a, b) {
+      final aRank = a.rank ?? 999;
+      final bRank = b.rank ?? 999;
+      return aRank.compareTo(bRank);
+    });
 
     return results;
   }

@@ -109,6 +109,7 @@ class Place {
   final String cost;
   final String? imagePath;
   final String? subCategory; // e.g. "Italian", "Indian" (for Food) or "Luxury", "Budget" (for Stay)
+  final int? rank;
 
   Place({
     required this.id,
@@ -122,6 +123,7 @@ class Place {
     required this.cost,
     this.imagePath,
     this.subCategory,
+    this.rank,
   });
 
   factory Place.fromJson(Map<String, dynamic> json, String defaultCategory) {
@@ -137,6 +139,7 @@ class Place {
       cost: json['cost'] ?? '',
       imagePath: json['image_path'],
       subCategory: json['sub_category'],
+      rank: json['rank'] as int?,
     );
   }
 
@@ -153,6 +156,7 @@ class Place {
       'cost': cost,
       'image_path': imagePath,
       'sub_category': subCategory,
+      'rank': rank,
     };
   }
 }

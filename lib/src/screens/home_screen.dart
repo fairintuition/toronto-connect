@@ -91,8 +91,8 @@ class _HomeScreenState extends State<HomeScreen> {
                             showSyncSettings(context, onSyncCompleted: () {
                               if (mounted) {
                                 setState(() {
-                                  _eventsFuture = _apiService.fetchEvents();
-                                  _placesFuture = _apiService.fetchStaticRegistry();
+                                  _eventsFuture = _apiService.fetchEvents(forceRefresh: true);
+                                  _placesFuture = _apiService.fetchStaticRegistry(forceRefresh: true);
                                 });
                               }
                             });
@@ -547,6 +547,7 @@ class _HomeScreenState extends State<HomeScreen> {
         }
 
         final places = snapshot.data![categoryKey] ?? [];
+        places.sort((a, b) => (a.rank ?? 999).compareTo(b.rank ?? 999));
 
         return SizedBox(
           height: 150,

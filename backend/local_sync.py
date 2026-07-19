@@ -281,7 +281,8 @@ def get_static_registry_data():
           "longitude": -79.0849,
           "category": "Explore",
           "cost": "Free (Viewing)",
-          "sub_category": "Landmarks"
+          "sub_category": "Landmarks",
+          "rank": 1
         },
         {
           "id": "cn-tower",
@@ -293,7 +294,8 @@ def get_static_registry_data():
           "longitude": -79.3871,
           "category": "Explore",
           "cost": "$45",
-          "sub_category": "Landmarks"
+          "sub_category": "Landmarks",
+          "rank": 2
         },
         {
           "id": "ripleys-aquarium",
@@ -305,7 +307,8 @@ def get_static_registry_data():
           "longitude": -79.3863,
           "category": "Explore",
           "cost": "$44",
-          "sub_category": "Landmarks"
+          "sub_category": "Landmarks",
+          "rank": 3
         },
         {
           "id": "casa-loma",
@@ -317,7 +320,8 @@ def get_static_registry_data():
           "longitude": -79.4094,
           "category": "Explore",
           "cost": "$40",
-          "sub_category": "Landmarks"
+          "sub_category": "Landmarks",
+          "rank": 4
         },
         {
           "id": "distillery-district",
@@ -329,7 +333,8 @@ def get_static_registry_data():
           "longitude": -79.3596,
           "category": "Explore",
           "cost": "Free",
-          "sub_category": "Landmarks"
+          "sub_category": "Landmarks",
+          "rank": 5
         },
         {
           "id": "royal-ontario-museum",
@@ -341,7 +346,8 @@ def get_static_registry_data():
           "longitude": -79.3948,
           "category": "Explore",
           "cost": "$23",
-          "sub_category": "Landmarks"
+          "sub_category": "Landmarks",
+          "rank": 6
         },
         {
           "id": "aga-khan-museum",
@@ -353,7 +359,8 @@ def get_static_registry_data():
           "longitude": -79.3320,
           "category": "Explore",
           "cost": "$20",
-          "sub_category": "Landmarks"
+          "sub_category": "Landmarks",
+          "rank": 7
         },
         {
           "id": "art-gallery-of-ontario",
@@ -365,7 +372,8 @@ def get_static_registry_data():
           "longitude": -79.3925,
           "category": "Explore",
           "cost": "$30",
-          "sub_category": "Landmarks"
+          "sub_category": "Landmarks",
+          "rank": 8
         },
         {
           "id": "toronto-zoo",
@@ -377,7 +385,8 @@ def get_static_registry_data():
           "longitude": -79.1829,
           "category": "Explore",
           "cost": "$29",
-          "sub_category": "Landmarks"
+          "sub_category": "Landmarks",
+          "rank": 9
         },
         {
           "id": "mississauga-square",
@@ -389,7 +398,8 @@ def get_static_registry_data():
           "longitude": -79.6444,
           "category": "Explore",
           "cost": "Free",
-          "sub_category": "Landmarks"
+          "sub_category": "Landmarks",
+          "rank": 10
         },
         {
           "id": "thermea-spa-whitby",
@@ -401,7 +411,8 @@ def get_static_registry_data():
           "longitude": -78.9600,
           "category": "Explore",
           "cost": "$115",
-          "sub_category": "Landmarks"
+          "sub_category": "Landmarks",
+          "rank": 11
         },
         {
           "id": "parkwood-estate-oshawa",
@@ -413,7 +424,8 @@ def get_static_registry_data():
           "longitude": -78.8680,
           "category": "Explore",
           "cost": "$15",
-          "sub_category": "Landmarks"
+          "sub_category": "Landmarks",
+          "rank": 12
         },
         {
           "id": "canada-wonderland",
@@ -425,7 +437,8 @@ def get_static_registry_data():
           "longitude": -79.5390,
           "category": "Explore",
           "cost": "$54",
-          "sub_category": "Day Trips"
+          "sub_category": "Day Trips",
+          "rank": 13
         },
         {
           "id": "toronto-islands-ferry",
@@ -437,7 +450,8 @@ def get_static_registry_data():
           "longitude": -79.3780,
           "category": "Explore",
           "cost": "$9 ferry",
-          "sub_category": "Day Trips"
+          "sub_category": "Day Trips",
+          "rank": 14
         },
         {
           "id": "pickering-museum-village",
@@ -449,7 +463,8 @@ def get_static_registry_data():
           "longitude": -79.0720,
           "category": "Explore",
           "cost": "$10",
-          "sub_category": "Day Trips"
+          "sub_category": "Day Trips",
+          "rank": 15
         },
         {
           "id": "caledon-badlands-drive",
@@ -461,7 +476,8 @@ def get_static_registry_data():
           "longitude": -79.9400,
           "category": "Explore",
           "cost": "Free",
-          "sub_category": "3-Day Trips"
+          "sub_category": "3-Day Trips",
+          "rank": 16
         },
         {
           "id": "niagara-escarpment-tour",
@@ -473,7 +489,8 @@ def get_static_registry_data():
           "longitude": -79.9000,
           "category": "Explore",
           "cost": "Free access",
-          "sub_category": "7-Day Trips"
+          "sub_category": "7-Day Trips",
+          "rank": 17
         },
         {
           "id": "scarborough-bluffs",
@@ -485,7 +502,8 @@ def get_static_registry_data():
           "longitude": -79.2274,
           "category": "Explore",
           "cost": "Free",
-          "sub_category": "Nature Trails"
+          "sub_category": "Nature Trails",
+          "rank": 18
         },
         {
           "id": "port-credit-lighthouse",
@@ -497,7 +515,8 @@ def get_static_registry_data():
           "longitude": -79.5855,
           "category": "Explore",
           "cost": "Free",
-          "sub_category": "Nature Trails"
+          "sub_category": "Nature Trails",
+          "rank": 19
         },
         {
           "id": "milne-dam-park",
@@ -509,7 +528,8 @@ def get_static_registry_data():
           "longitude": -79.2780,
           "category": "Explore",
           "cost": "Free",
-          "sub_category": "Nature Trails"
+          "sub_category": "Nature Trails",
+          "rank": 20
         },
         {
           "id": "frenchmans-bay-pickering",
@@ -521,7 +541,8 @@ def get_static_registry_data():
           "longitude": -79.0820,
           "category": "Explore",
           "cost": "Free",
-          "sub_category": "Nature Trails"
+          "sub_category": "Nature Trails",
+          "rank": 21
         },
         {
           "id": "lakeview-park-oshawa",
@@ -533,7 +554,8 @@ def get_static_registry_data():
           "longitude": -78.8250,
           "category": "Explore",
           "cost": "Free",
-          "sub_category": "Nature Trails"
+          "sub_category": "Nature Trails",
+          "rank": 22
         },
         {
           "id": "high-park-toronto",
@@ -545,7 +567,8 @@ def get_static_registry_data():
           "longitude": -79.4629,
           "category": "Explore",
           "cost": "Free",
-          "sub_category": "Nature Trails"
+          "sub_category": "Nature Trails",
+          "rank": 23
         }
       ],
       "food": [
