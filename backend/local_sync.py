@@ -560,6 +560,7 @@ def fetch_live_trip_plans(weather_tone):
     
     You must ensure that:
     - The itineraries are realistic, with transit-friendly local routing.
+    - CRITICAL: Verify using Google Search that none of the recommended spots, restaurants, or hotels are permanently closed, temporarily closed, or currently shut down (e.g., do NOT include the Ontario Science Centre as it is permanently closed). Only recommend actively operating attractions.
     - CRITICAL: Every 3-Day and 7-Day itinerary, regardless of the starting city, MUST include a planned trip to Niagara Falls.
     - For 7-Day itineraries, do NOT restrict plans strictly to the GTA boundaries; include excursions to nearby regions (e.g., Niagara, Muskoka lakes, Blue Mountain resorts, Bruce Peninsula).
     - Prioritize highly-rated iconic destinations like the CN Tower, Ripley's Aquarium of Canada, Royal Ontario Museum, Art Gallery of Ontario, and Toronto Islands.
