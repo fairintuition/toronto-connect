@@ -3,6 +3,7 @@ import json
 import datetime
 import logging
 import urllib.request
+import time
 
 # Setup Logging
 logging.basicConfig(level=logging.INFO, format='%(asctime)s - %(levelname)s - %(message)s')
@@ -35,6 +36,8 @@ GEMINI_KEY = os.environ.get("GEMINI_API_KEY")
 BUCKET_NAME = "toronto_connect_bucket"
 EVENTS_FILE_NAME = "gta_events.json"
 REGISTRY_FILE_NAME = "gta_static_registry.json"
+
+GEMINI_MODEL = "gemini-2.5-flash"
 
 if not GEMINI_KEY:
     logging.error("GEMINI_API_KEY is not defined in backend/.env or environment variables.")
@@ -91,7 +94,7 @@ def fetch_live_events():
     logging.info("Querying Gemini with Google Search grounding for live GTA events...")
     try:
         response = gemini_client.models.generate_content(
-            model="gemini-2.5-flash",
+            model=GEMINI_MODEL,
             contents=prompt,
             config=types.GenerateContentConfig(
                 tools=[types.Tool(google_search=types.GoogleSearch())]
@@ -223,7 +226,7 @@ def double_llm_verification(events):
     logging.info("Performing double LLM verification check...")
     try:
         response = gemini_client.models.generate_content(
-            model="gemini-2.5-flash",
+            model=GEMINI_MODEL,
             contents=validation_prompt,
             config=types.GenerateContentConfig(
                 tools=[types.Tool(google_search=types.GoogleSearch())]
@@ -465,7 +468,7 @@ def fetch_live_stays():
     logging.info("Querying Gemini with Google Search grounding for live GTA stays...")
     try:
         response = gemini_client.models.generate_content(
-            model="gemini-2.5-flash",
+            model=GEMINI_MODEL,
             contents=prompt,
             config=types.GenerateContentConfig(
                 tools=[types.Tool(google_search=types.GoogleSearch())]
@@ -557,6 +560,9 @@ def fetch_live_trip_plans(weather_tone):
     
     You must ensure that:
     - The itineraries are realistic, with transit-friendly local routing.
+    - CRITICAL: Every 3-Day and 7-Day itinerary, regardless of the starting city, MUST include a planned trip to Niagara Falls.
+    - For 7-Day itineraries, do NOT restrict plans strictly to the GTA boundaries; include excursions to nearby regions (e.g., Niagara, Muskoka lakes, Blue Mountain resorts, Bruce Peninsula).
+    - Prioritize highly-rated iconic destinations like the CN Tower, Ripley's Aquarium of Canada, Royal Ontario Museum, Art Gallery of Ontario, and Toronto Islands.
     - Toronto itineraries utilize the PATH and TTC Subway for the cold version, and Toronto Islands/Harbourfront/Beaches for the warm version.
     - Vaughan itineraries include Wonderland/Kortright for warm, and Vaughan Mills/LEGOLAND/indoor parks for cold.
     - Burlington/Mississauga/Brampton/Oshawa itineraries highlight regional local highlights (e.g., Royal Botanical Gardens for Burlington, Square One/Celebration Square for Mississauga, Gage Park for Brampton, Parkwood Estate for Oshawa).
@@ -567,7 +573,7 @@ def fetch_live_trip_plans(weather_tone):
     logging.info(f"Querying Gemini with Google Search grounding for dynamic GTA {weather_tone} trip plans...")
     try:
         response = gemini_client.models.generate_content(
-            model="gemini-2.5-flash",
+            model=GEMINI_MODEL,
             contents=prompt,
             config=types.GenerateContentConfig(
                 tools=[types.Tool(google_search=types.GoogleSearch())]
@@ -1233,19 +1239,54 @@ def main():
     else:
         logging.warning("No events were fetched. Skipping events upload.")
 
-    # 3. Compile and Upload Static Registry (Explore, Food, Stay)
+    # 3. Retrieve existing static registry from OCI to preserve data in case Gemini fails
+    existing_registry = {}
+    try:
+        registry_obj = oci_client.get_object(namespace, BUCKET_NAME, REGISTRY_FILE_NAME)
+        existing_registry = json.loads(registry_obj.data.text)
+        logging.info("Successfully retrieved existing static registry from OCI.")
+    except Exception as e:
+        logging.warning(f"Could not retrieve existing static registry from OCI (falling back to baseline): {e}")
+
+    # Compile and Upload Static Registry (Explore, Food, Stay)
+    logging.info("Waiting 12 seconds to avoid Gemini rate limits...")
+    time.sleep(12)
     dynamic_stays = fetch_live_stays()
-    final_stays = merge_stays(BASELINE_STAYS, dynamic_stays)
+    if not dynamic_stays and existing_registry:
+        existing_stays = existing_registry.get("stay", [])
+        if existing_stays:
+            logging.info("Stays fetch failed; reusing existing stays from OCI.")
+            final_stays = merge_stays(BASELINE_STAYS, existing_stays)
+        else:
+            final_stays = merge_stays(BASELINE_STAYS, [])
+    else:
+        final_stays = merge_stays(BASELINE_STAYS, dynamic_stays)
+        
     registry_data = get_static_registry_data(final_stays)
     
+    # Extract existing trip plans from OCI explore list
+    existing_explore = existing_registry.get("explore", [])
+    existing_warm_trips = [p for p in existing_explore if p.get("id", "").endswith("-warm")]
+    existing_cold_trips = [p for p in existing_explore if p.get("id", "").endswith("-cold")]
+    
     # Fetch and append dynamic trip plans (warm and cold versions separately to avoid timeouts)
+    logging.info("Waiting 12 seconds to avoid Gemini rate limits...")
+    time.sleep(12)
     warm_trips = fetch_live_trip_plans("warm")
     if warm_trips:
         registry_data["explore"].extend(warm_trips)
+    elif existing_warm_trips:
+        logging.info("Warm trip plans fetch failed; reusing existing warm plans from OCI.")
+        registry_data["explore"].extend(existing_warm_trips)
         
+    logging.info("Waiting 12 seconds to avoid Gemini rate limits...")
+    time.sleep(12)
     cold_trips = fetch_live_trip_plans("cold")
     if cold_trips:
         registry_data["explore"].extend(cold_trips)
+    elif existing_cold_trips:
+        logging.info("Cold trip plans fetch failed; reusing existing cold plans from OCI.")
+        registry_data["explore"].extend(existing_cold_trips)
         
     registry_json = json.dumps(registry_data, indent=2, ensure_ascii=False)
     
