@@ -267,7 +267,264 @@ def validate_and_clean_events(events):
         
     return cleaned_events
 
-def get_static_registry_data():
+BASELINE_STAYS = [
+    {
+      "id": "fairmont-royal-york",
+      "title": "Fairmont Royal York",
+      "description": "A legendary, landmark luxury hotel located directly opposite Union Station. Directly connected to the indoor PATH network and Union Station transit hub. Google Rating: 4.5★",
+      "address": "100 Front St W",
+      "city": "Toronto",
+      "latitude": 43.6457,
+      "longitude": -79.3815,
+      "category": "Stay",
+      "cost": "$350",
+      "sub_category": "Premium"
+    },
+    {
+      "id": "ritz-carlton-toronto",
+      "title": "The Ritz-Carlton Toronto",
+      "description": "Luxury hotel overlooking Lake Ontario, featuring a premium Spa My Blend by Clarins, an indoor saltwater pool, and Italian dining. Google Rating: 4.6★",
+      "address": "181 Wellington St W",
+      "city": "Toronto",
+      "latitude": 43.6450,
+      "longitude": -79.3870,
+      "category": "Stay",
+      "cost": "$550",
+      "sub_category": "Premium"
+    },
+    {
+      "id": "pickering-casino-resort",
+      "title": "Pickering Casino Resort Hotel",
+      "description": "Premium modern casino resort featuring a heated indoor pool, live concert theatre, multiple dining outlets, and gaming. Google Rating: 4.2★",
+      "address": "888 Durham Live Ave",
+      "city": "Pickering",
+      "latitude": 43.8290,
+      "longitude": -79.0340,
+      "category": "Stay",
+      "cost": "$220",
+      "sub_category": "Premium"
+    },
+    {
+      "id": "four-seasons-toronto",
+      "title": "Four Seasons Hotel Toronto",
+      "description": "Sophisticated luxury hotel in Yorkville featuring an indoor swimming pool, a full-service spa, and French dining by Daniel Boulud. Google Rating: 4.7★",
+      "address": "60 Yorkville Ave",
+      "city": "Toronto",
+      "latitude": 43.6721,
+      "longitude": -79.3904,
+      "category": "Stay",
+      "cost": "$650",
+      "sub_category": "Premium"
+    },
+    {
+      "id": "chelsea-hotel",
+      "title": "Chelsea Hotel Toronto",
+      "description": "Spacious family hotel in the heart of downtown Toronto featuring a heated indoor family pool with a corkscrew water slide. Google Rating: 4.0★",
+      "address": "33 Gerrard St W",
+      "city": "Toronto",
+      "latitude": 43.6591,
+      "longitude": -79.3831,
+      "category": "Stay",
+      "cost": "$190",
+      "sub_category": "Moderate"
+    },
+    {
+      "id": "sheraton-gateway-yyz",
+      "title": "Sheraton Gateway YYZ",
+      "description": "Premium airport hotel directly connected to YYZ Terminal 3 via climate-controlled walkway, featuring an indoor pool and fitness centre. Google Rating: 4.2★",
+      "address": "Toronto Pearson International Airport Terminal 3",
+      "city": "Mississauga",
+      "latitude": 43.6818,
+      "longitude": -79.6125,
+      "category": "Stay",
+      "cost": "$280",
+      "sub_category": "Moderate"
+    },
+    {
+      "id": "aloft-vaughan-mills",
+      "title": "Aloft Vaughan Mills",
+      "description": "Modern trendy hotel featuring a lively Re:mix lounge, indoor pool, and quick access to Vaughan Mills shopping mall. Google Rating: 4.2★",
+      "address": "151 Bass Pro Mills Dr",
+      "city": "Vaughan",
+      "latitude": 43.7960,
+      "longitude": -79.5385,
+      "category": "Stay",
+      "cost": "$180",
+      "sub_category": "Moderate"
+    },
+    {
+      "id": "waterfront-hotel-burlington",
+      "title": "Waterfront Hotel Downtown Burlington",
+      "description": "Chic modern hotel situated directly on Lake Ontario shores in Spencer Smith Park, overlooking the Burlington Pier. Google Rating: 4.2★",
+      "address": "2020 Lakeshore Rd",
+      "city": "Burlington",
+      "latitude": 43.3210,
+      "longitude": -79.7980,
+      "category": "Stay",
+      "cost": "$195",
+      "sub_category": "Moderate"
+    },
+    {
+      "id": "hilton-garden-inn-brampton",
+      "title": "Hilton Garden Inn Toronto/Brampton",
+      "description": "Featuring modern rooms, an indoor pool, on-site restaurant, and proximity to Brampton's corporate parks. Google Rating: 4.1★",
+      "address": "2648 Steeles Ave E",
+      "city": "Brampton",
+      "latitude": 43.7381,
+      "longitude": -79.6974,
+      "category": "Stay",
+      "cost": "$170",
+      "sub_category": "Moderate"
+    },
+    {
+      "id": "hi-toronto-hostel",
+      "title": "HI Toronto Hostel",
+      "description": "A highly social budget option offering shared dorm rooms and guided city walks in downtown Toronto. Google Rating: 4.0★",
+      "address": "76 Church St",
+      "city": "Toronto",
+      "latitude": 43.6502,
+      "longitude": -79.3745,
+      "category": "Stay",
+      "cost": "$65",
+      "sub_category": "Budget"
+    },
+    {
+      "id": "super-8-brampton",
+      "title": "Super 8 by Wyndham Brampton",
+      "description": "Simple budget motel offering free breakfast, pool access, and quick transit links to central GTA highways. Google Rating: 3.8★",
+      "address": "30 Clark Blvd",
+      "city": "Brampton",
+      "latitude": 43.6930,
+      "longitude": -79.7280,
+      "category": "Stay",
+      "cost": "$115",
+      "sub_category": "Budget"
+    },
+    {
+      "id": "days-inn-toronto-east-lakeview",
+      "title": "Days Inn by Wyndham Toronto East Lakeview",
+      "description": "Convenient budget motel offering free parking, breakfast, and easy access to Toronto's lakefront boardwalk. Google Rating: 3.7★",
+      "address": "2151 Kingston Rd",
+      "city": "Toronto",
+      "latitude": 43.6982,
+      "longitude": -79.2554,
+      "category": "Stay",
+      "cost": "$110",
+      "sub_category": "Budget"
+    },
+    {
+      "id": "monte-carlo-inn-airport-suites",
+      "title": "Monte Carlo Inn Airport Suites",
+      "description": "Affordable comfort suites near YYZ Pearson Airport, offering complimentary breakfast and airport shuttles. Google Rating: 3.9★",
+      "address": "7035 Edwards Blvd",
+      "city": "Mississauga",
+      "latitude": 43.6492,
+      "longitude": -79.6890,
+      "category": "Stay",
+      "cost": "$125",
+      "sub_category": "Budget"
+    }
+]
+
+def fetch_live_stays():
+    """Discover real hotels, resorts, and hostels across the GTA using Google Search grounding."""
+    target_cities = [
+        "Toronto", "Mississauga", "Brampton", "Vaughan", 
+        "Burlington", "Pickering"
+    ]
+    cities_str = ", ".join(target_cities)
+    prompt = f"""
+    Search for actual highly-rated accommodations (hotels, boutique resorts, and hostels) in the Greater Toronto Area (GTA) cities: {cities_str}.
+    Find real places currently open for bookings.
+    
+    You must extract and structure the details for at least 8-12 distinct accommodations.
+    For each accommodation, determine:
+    1. Its price tier category: "Premium" (estimated >$300/night), "Moderate" ($130-$300/night), or "Budget" (<$130/night).
+    2. Its estimated room cost per night (e.g. "$320", "$160", "$75").
+    3. Its exact street address, city, and correct latitude/longitude coordinates (as floats, not strings).
+    4. A concise description of the hotel, key amenities (like pools, spas, PATH/airport connections), and highlights.
+    
+    Format the output strictly as a JSON array of objects with the following schema:
+    [
+      {{
+        "id": "unique-slug-or-id",
+        "title": "Official Hotel/Hostel Name",
+        "description": "A concise description of the stay, key amenities, and highlights. Remove HTML/markdown.",
+        "address": "Street address of the stay",
+        "city": "City name (e.g., Toronto, Mississauga, Brampton, Vaughan, Burlington, Pickering)",
+        "latitude": 43.6457,
+        "longitude": -79.3815,
+        "category": "Stay",
+        "cost": "$320",
+        "sub_category": "Premium"
+      }}
+    ]
+    
+    Return ONLY the raw JSON array. Do not wrap it in markdown code fences, and do not include extra conversational text.
+    """
+    logging.info("Querying Gemini with Google Search grounding for live GTA stays...")
+    try:
+        response = gemini_client.models.generate_content(
+            model="gemini-2.5-flash",
+            contents=prompt,
+            config=types.GenerateContentConfig(
+                tools=[types.Tool(google_search=types.GoogleSearch())]
+            )
+        )
+        text = response.text.strip()
+        if text.startswith("```"):
+            lines = text.splitlines()
+            if lines[0].startswith("```json") or lines[0].startswith("```"):
+                text = "\n".join(lines[1:-1]) if lines[-1].startswith("```") else "\n".join(lines[1:])
+        
+        stays = json.loads(text)
+        valid_stays = []
+        for s in stays:
+            if not all(k in s for k in ("id", "title", "description", "address", "city", "latitude", "longitude", "category", "cost", "sub_category")):
+                continue
+            s["category"] = "Stay"
+            if s["sub_category"] not in ("Premium", "Moderate", "Budget"):
+                cost_str = s["cost"].replace("$", "").strip()
+                try:
+                    cost_val = float(cost_str)
+                    if cost_val > 300:
+                        s["sub_category"] = "Premium"
+                    elif cost_val >= 130:
+                        s["sub_category"] = "Moderate"
+                    else:
+                        s["sub_category"] = "Budget"
+                except:
+                    s["sub_category"] = "Moderate"
+            valid_stays.append(s)
+            
+        logging.info(f"Retrieved {len(valid_stays)} stays successfully from Gemini.")
+        return valid_stays
+    except Exception as e:
+        logging.error(f"Gemini stay generation failed: {e}")
+        return []
+
+def merge_stays(baseline, dynamic):
+    """Merges baseline stays with dynamically discovered stays, avoiding duplicates by title/id."""
+    seen_ids = set()
+    seen_titles = set()
+    merged = []
+    
+    for s in baseline:
+        merged.append(s)
+        seen_ids.add(s["id"])
+        seen_titles.add(s["title"].lower().strip())
+        
+    for s in dynamic:
+        slug = s["id"]
+        title_lower = s["title"].lower().strip()
+        if slug not in seen_ids and title_lower not in seen_titles:
+            merged.append(s)
+            seen_ids.add(slug)
+            seen_titles.add(title_lower)
+            
+    return merged
+
+def get_static_registry_data(stays):
     """Generates the researched GTA static tourist registry data (Explore, Food, Stay)."""
     return {
       "explore": [
@@ -849,116 +1106,7 @@ def get_static_registry_data():
           "sub_category": "Pubs & Patios"
         }
       ],
-      "stay": [
-        {
-          "id": "fairmont-royal-york",
-          "title": "Fairmont Royal York",
-          "description": "A legendary, landmark luxury hotel located directly opposite Union Station with premium dining.",
-          "address": "100 Front St W",
-          "city": "Toronto",
-          "latitude": 43.6457,
-          "longitude": -79.3815,
-          "category": "Stay",
-          "cost": "$350",
-          "sub_category": "Premium"
-        },
-        {
-          "id": "chelsea-hotel",
-          "title": "Chelsea Hotel Toronto",
-          "description": "Spacious family hotel in the heart of downtown Toronto with a water slide and multiple restaurants.",
-          "address": "33 Gerrard St W",
-          "city": "Toronto",
-          "latitude": 43.6591,
-          "longitude": -79.3831,
-          "category": "Stay",
-          "cost": "$190",
-          "sub_category": "Moderate"
-        },
-        {
-          "id": "sheraton-gateway-yyz",
-          "title": "Sheraton Gateway YYZ",
-          "description": "A premium airport hotel directly connected to Terminal 3 at Pearson Airport for quick layover transitions.",
-          "address": "Toronto Pearson International Airport Terminal 3",
-          "city": "Mississauga",
-          "latitude": 43.6818,
-          "longitude": -79.6125,
-          "category": "Stay",
-          "cost": "$280",
-          "sub_category": "Moderate"
-        },
-        {
-          "id": "hi-toronto-hostel",
-          "title": "HI Toronto Hostel",
-          "description": "A highly social budget option offering shared dorm rooms and guided city walks in downtown Toronto.",
-          "address": "76 Church St",
-          "city": "Toronto",
-          "latitude": 43.6502,
-          "longitude": -79.3745,
-          "category": "Stay",
-          "cost": "$65",
-          "sub_category": "Budget"
-        },
-        {
-          "id": "super-8-brampton",
-          "title": "Super 8 by Wyndham Brampton",
-          "description": "Simple budget motel offering free breakfast, pool access, and quick transit links to central GTA highways.",
-          "address": "30 Clark Blvd",
-          "city": "Brampton",
-          "latitude": 43.6930,
-          "longitude": -79.7280,
-          "category": "Stay",
-          "cost": "$115",
-          "sub_category": "Budget"
-        },
-        {
-          "id": "ritz-carlton-toronto",
-          "title": "The Ritz-Carlton Toronto",
-          "description": "Luxury hotel overlooking Lake Ontario, featuring a premium spa and award-winning dining rooms.",
-          "address": "181 Wellington St W",
-          "city": "Toronto",
-          "latitude": 43.6450,
-          "longitude": -79.3870,
-          "category": "Stay",
-          "cost": "$550",
-          "sub_category": "Premium"
-        },
-        {
-          "id": "aloft-vaughan-mills",
-          "title": "Aloft Vaughan Mills",
-          "description": "Modern trendy hotel featuring a lively bar and pool, situated minutes away from Vaughan Mills shopping mall.",
-          "address": "151 Bass Pro Mills Dr",
-          "city": "Vaughan",
-          "latitude": 43.7960,
-          "longitude": -79.5385,
-          "category": "Stay",
-          "cost": "$180",
-          "sub_category": "Moderate"
-        },
-        {
-          "id": "pickering-casino-resort",
-          "title": "Pickering Casino Resort Hotel",
-          "description": "Premium modern casino hotel featuring world-class gaming, dining, live concert theatre, and luxury rooms in Pickering.",
-          "address": "888 Durham Live Ave",
-          "city": "Pickering",
-          "latitude": 43.8290,
-          "longitude": -79.0340,
-          "category": "Stay",
-          "cost": "$220",
-          "sub_category": "Premium"
-        },
-        {
-          "id": "waterfront-hotel-burlington",
-          "title": "Waterfront Hotel Downtown Burlington",
-          "description": "Chic modern hotel situated directly on Lake Ontario shores in Spencer Smith Park, overlooking the Burlington Pier.",
-          "address": "2020 Lakeshore Rd",
-          "city": "Burlington",
-          "latitude": 43.3210,
-          "longitude": -79.7980,
-          "category": "Stay",
-          "cost": "$195",
-          "sub_category": "Moderate"
-        }
-      ]
+      "stay": stays
     }
 
 def main():
@@ -1009,7 +1157,9 @@ def main():
         logging.warning("No events were fetched. Skipping events upload.")
 
     # 3. Compile and Upload Static Registry (Explore, Food, Stay)
-    registry_data = get_static_registry_data()
+    dynamic_stays = fetch_live_stays()
+    final_stays = merge_stays(BASELINE_STAYS, dynamic_stays)
+    registry_data = get_static_registry_data(final_stays)
     registry_json = json.dumps(registry_data, indent=2, ensure_ascii=False)
     
     try:

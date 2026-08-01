@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:url_launcher/url_launcher.dart';
+import 'package:provider/provider.dart';
 import '../../src/theme/app_theme.dart';
 import '../../src/services/api_service.dart';
 import '../../src/services/location_service.dart';
+import '../../src/services/weather_service.dart';
 import '../models/models.dart';
 import 'sync_settings_sheet.dart';
 
@@ -27,6 +29,7 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
   // Search & Filter state
   String _searchQuery = '';
   String _activeFilterTag = 'All';
+  String _selectedCity = 'All';
   bool _sortByProximity = false;
 
   @override
@@ -163,6 +166,7 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
           setState(() {
             _activeTab = label;
             _activeFilterTag = 'All'; // Reset tags on tab swap
+            _selectedCity = 'All';    // Reset city on tab swap
           });
         },
         child: Container(
@@ -237,6 +241,53 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
               }).toList(),
             ),
           ),
+          if (_activeTab == 'Stay') ...[
+            const SizedBox(height: 8),
+            SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Row(
+                children: [
+                  'All',
+                  'Toronto',
+                  'Mississauga',
+                  'Brampton',
+                  'Vaughan',
+                  'Burlington',
+                  'Pickering'
+                ].map((city) {
+                  final isSelected = _selectedCity == city;
+                  return Padding(
+                    padding: const EdgeInsets.only(right: 8.0),
+                    child: ChoiceChip(
+                      label: Text(city == 'All' ? 'All Cities' : city),
+                      selected: isSelected,
+                      onSelected: (selected) {
+                        if (selected) {
+                          setState(() {
+                            _selectedCity = city;
+                          });
+                        }
+                      },
+                      selectedColor: AppTheme.primary.withOpacity(0.15),
+                      backgroundColor: AppTheme.surface,
+                      labelStyle: TextStyle(
+                        fontSize: 10,
+                        fontWeight: FontWeight.bold,
+                        color: isSelected ? AppTheme.primary : AppTheme.textSecondary,
+                      ),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(30),
+                        side: BorderSide(
+                          color: isSelected ? AppTheme.primary : AppTheme.border,
+                          width: 1,
+                        ),
+                      ),
+                    ),
+                  );
+                }).toList(),
+              ),
+            ),
+          ],
           const SizedBox(height: 8),
           
           // Proximity Sorting Switch Toggle
@@ -374,6 +425,11 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
       results = results.where((p) => p.subCategory == _activeFilterTag).toList();
     }
 
+    // 2.5 Apply City Filter (Stay tab only)
+    if (_activeTab == 'Stay' && _selectedCity != 'All') {
+      results = results.where((p) => p.city.toLowerCase() == _selectedCity.toLowerCase()).toList();
+    }
+
     // 3. Sort by rank (popularity) if available
     results.sort((a, b) {
       final aRank = a.rank ?? 999;
@@ -385,6 +441,7 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
   }
 
   Widget _buildPlaceCard(Place place) {
+    final weatherState = Provider.of<WeatherState>(context);
     String proximityText = '';
     if (_currentPosition != null) {
       double dist = _locationService.calculateDistance(
@@ -394,6 +451,36 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
         place.longitude,
       );
       proximityText = '${dist.toStringAsFixed(1)} km away';
+    }
+
+    Widget? weatherBadge;
+    if (place.category.toLowerCase() == 'stay') {
+      final isCold = weatherState.temperature < 5.0 || weatherState.condition == WeatherCondition.blizzard;
+      final isRainy = weatherState.condition == WeatherCondition.rainy;
+      final isWarm = weatherState.temperature >= 15.0 && weatherState.condition == WeatherCondition.sunny;
+
+      final desc = place.description.toLowerCase();
+      final hasPool = desc.contains('pool') || desc.contains('waterpark') || desc.contains('slide') || desc.contains('swim');
+      final hasPath = desc.contains('path') || desc.contains('union station');
+      final hasAirport = desc.contains('airport') || desc.contains('yyz') || desc.contains('terminal');
+      final hasLake = desc.contains('lake') || desc.contains('waterfront') || desc.contains('beach') || desc.contains('shore');
+      final hasCasino = desc.contains('casino') || desc.contains('gaming');
+
+      if (isCold || isRainy) {
+        if (hasPath) {
+          weatherBadge = _buildCardBadge('🌧️ PATH Connected', Colors.blueAccent);
+        } else if (hasAirport) {
+          weatherBadge = _buildCardBadge('✈️ Terminal Indoor Accessible', Colors.tealAccent);
+        } else if (hasPool || hasCasino) {
+          weatherBadge = _buildCardBadge('❄️ Cozy Indoor Spa/Pool', Colors.lightBlueAccent);
+        }
+      } else if (isWarm) {
+        if (hasLake) {
+          weatherBadge = _buildCardBadge('☀️ Waterfront & Scenic', Colors.orangeAccent);
+        } else if (hasPool) {
+          weatherBadge = _buildCardBadge('☀️ Outdoor/Pool Access', Colors.orangeAccent);
+        }
+      }
     }
 
     return GestureDetector(
@@ -446,6 +533,10 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
                   _buildCardBadge(place.subCategory!, AppTheme.secondary),
                 const SizedBox(width: 8),
                 _buildCardBadge(place.cost, AppTheme.accent),
+                if (weatherBadge != null) ...[
+                  const SizedBox(width: 8),
+                  weatherBadge,
+                ],
               ],
             ),
           ],
