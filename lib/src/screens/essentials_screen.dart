@@ -1121,6 +1121,16 @@ class _EssentialsScreenState extends State<EssentialsScreen> with SingleTickerPr
                       ),
                     ],
                   ),
+                  const Divider(height: 24),
+                  Text(
+                    'Note: From North America, the shortest path on a spherical Earth (Great Circle) points Northeast (~54.7° NE), which is the correct Qibla direction, unlike the Southeast path seen on flat map projections.',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      fontSize: 11,
+                      color: AppTheme.textSecondary,
+                      fontStyle: FontStyle.italic,
+                    ),
+                  ),
                 ],
               ),
             ),
