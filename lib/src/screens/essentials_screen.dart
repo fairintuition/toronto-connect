@@ -45,6 +45,7 @@ class _EssentialsScreenState extends State<EssentialsScreen> with SingleTickerPr
   double _userHeading = 0.0; // Simulated user heading in degrees (can be rotated manually)
   String _searchQuery = '';
   bool _sortByProximity = false;
+  LocationPermission? _permissionStatus;
 
   // Baseline GTA data lists
   final List<EssentialLocation> _locations = [
@@ -453,9 +454,11 @@ class _EssentialsScreenState extends State<EssentialsScreen> with SingleTickerPr
   }
 
   Future<void> _resolveLocation() async {
+    final status = await Geolocator.checkPermission();
     final pos = await _locationService.getCurrentLocation();
     if (mounted) {
       setState(() {
+        _permissionStatus = status;
         _currentPosition = pos;
       });
     }
@@ -847,6 +850,62 @@ class _EssentialsScreenState extends State<EssentialsScreen> with SingleTickerPr
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.center,
         children: [
+          if (_permissionStatus == LocationPermission.denied || _permissionStatus == LocationPermission.deniedForever)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 16.0),
+              child: Card(
+                color: Colors.redAccent.withOpacity(0.1),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12),
+                  side: const BorderSide(color: Colors.redAccent, width: 1),
+                ),
+                child: Padding(
+                  padding: const EdgeInsets.all(16.0),
+                  child: Column(
+                    children: [
+                      Row(
+                        children: [
+                          const Icon(Icons.warning_amber_rounded, color: Colors.redAccent),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              'Location Permission Required',
+                              style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                                    fontSize: 14,
+                                    fontWeight: FontWeight.bold,
+                                    color: Colors.redAccent,
+                                  ),
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 8),
+                      Text(
+                        'This app is currently using Union Station coordinates by default. To display accurate Qibla directions and nearest essential lists from your current location, please enable location permission in your device settings.',
+                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 12),
+                      ),
+                      const SizedBox(height: 12),
+                      ElevatedButton.icon(
+                        icon: const Icon(Icons.settings, size: 16),
+                        label: const Text('Open App Settings'),
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: Colors.redAccent,
+                          foregroundColor: Colors.white,
+                          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(8),
+                          ),
+                        ),
+                        onPressed: () async {
+                          await Geolocator.openAppSettings();
+                          _resolveLocation();
+                        },
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
           Text(
             'Qibla direction finder based on GPS coordinates. Drag or rotate dial to align True North (N).',
             textAlign: TextAlign.center,
