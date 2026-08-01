@@ -370,6 +370,20 @@ BASELINE_RELIGIOUS_LANDMARKS = [
       "cost": "Free",
       "sub_category": "Religious Landmarks",
       "rank": 36
+    },
+    {
+      "id": "mosque-jame-abu-bakr-siddique",
+      "title": "Jame Abu Bakr Siddique Masjid (SMA)",
+      "description": "Scarborough Muslim Association's mosque, serving as a major religious, educational, and social hub. Offers daily prayers and large Friday congregations. Google Rating: 4.8★",
+      "address": "2665 Lawrence Ave E",
+      "city": "Toronto",
+      "latitude": 43.7548,
+      "longitude": -79.2665,
+      "category": "Explore",
+      "cost": "Free",
+      "sub_category": "Religious Landmarks",
+      "is_manual": True,
+      "rank": 37
     }
 ]
 
