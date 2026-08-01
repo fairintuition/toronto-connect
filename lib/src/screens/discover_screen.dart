@@ -332,6 +332,7 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
         {'value': 'All', 'label': 'All Explore'},
         {'value': 'Landmarks', 'label': 'Landmarks'},
         {'value': 'Nature Trails', 'label': 'Nature Trails'},
+        {'value': 'Religious Landmarks', 'label': 'Mosques & Prayer'},
       ];
     } else if (_activeTab == 'Trip Plans') {
       return [
@@ -398,7 +399,10 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
     switch (_activeTab) {
       case 'Explore':
         final explore = registry['explore'] ?? [];
-        return explore.where((p) => p.subCategory == 'Landmarks' || p.subCategory == 'Nature Trails').toList();
+        return explore.where((p) =>
+            p.subCategory == 'Landmarks' ||
+            p.subCategory == 'Nature Trails' ||
+            p.subCategory == 'Religious Landmarks').toList();
       case 'Trip Plans':
         final explore = registry['explore'] ?? [];
         final weatherState = Provider.of<WeatherState>(context, listen: false);

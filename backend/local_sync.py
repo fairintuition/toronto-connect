@@ -270,6 +270,100 @@ def validate_and_clean_events(events):
         
     return cleaned_events
 
+BASELINE_RELIGIOUS_LANDMARKS = [
+    {
+      "id": "islamic-foundation-toronto",
+      "title": "Islamic Foundation of Toronto",
+      "description": "One of the oldest and largest Islamic centers in Canada, featuring a beautiful large domed mosque. Serves daily prayers and holds large Friday (Jummah) congregations. Highly transit accessible.",
+      "address": "441 Nugget Ave",
+      "city": "Toronto",
+      "latitude": 43.7992,
+      "longitude": -79.2435,
+      "category": "Explore",
+      "cost": "Free",
+      "sub_category": "Religious Landmarks",
+      "rank": 30
+    },
+    {
+      "id": "isna-canada-mosque",
+      "title": "ISNA Canada Mosque",
+      "description": "A prominent Islamic center in Mississauga offering complete prayer facilities, daily congregations, and community services. Highly welcoming to visitors.",
+      "address": "2200 South Sheridan Way",
+      "city": "Mississauga",
+      "latitude": 43.5186,
+      "longitude": -79.6582,
+      "category": "Explore",
+      "cost": "Free",
+      "sub_category": "Religious Landmarks",
+      "rank": 31
+    },
+    {
+      "id": "jami-mosque-toronto",
+      "title": "Jami Mosque Toronto",
+      "description": "A historic mosque located in the west end of Toronto. Originally a church, it is historically the first mosque established in Toronto, offering five daily prayers.",
+      "address": "56 Boustead Ave",
+      "city": "Toronto",
+      "latitude": 43.6473,
+      "longitude": -79.4531,
+      "category": "Explore",
+      "cost": "Free",
+      "sub_category": "Religious Landmarks",
+      "rank": 32
+    },
+    {
+      "id": "sayeda-khadija-centre",
+      "title": "Sayeda Khadija Centre",
+      "description": "A vibrant and welcoming Islamic center in Mississauga offering regular spiritual lectures, five daily prayers, and Friday Jummah services.",
+      "address": "7150 Edwards Blvd",
+      "city": "Mississauga",
+      "latitude": 43.6450,
+      "longitude": -79.6890,
+      "category": "Explore",
+      "cost": "Free",
+      "sub_category": "Religious Landmarks",
+      "rank": 33
+    },
+    {
+      "id": "brampton-islamic-centre",
+      "title": "Brampton Islamic Centre",
+      "description": "A major mosque serving the Muslim community in Brampton, offering daily prayers, Islamic lectures, and Friday congregations.",
+      "address": "65 Malta Ave",
+      "city": "Brampton",
+      "latitude": 43.6660,
+      "longitude": -79.7288,
+      "category": "Explore",
+      "cost": "Free",
+      "sub_category": "Religious Landmarks",
+      "rank": 34
+    },
+    {
+      "id": "jaffari-community-centre",
+      "title": "Jaffari Community Centre",
+      "description": "A massive, state-of-the-art Shia community center and mosque in Thornhill/Vaughan. Includes indoor recreation, library, and spacious prayer halls.",
+      "address": "9000 Bathurst St",
+      "city": "Vaughan",
+      "latitude": 43.8340,
+      "longitude": -79.4670,
+      "category": "Explore",
+      "cost": "Free",
+      "sub_category": "Religious Landmarks",
+      "rank": 35
+    },
+    {
+      "id": "al-mahdi-islamic-centre",
+      "title": "Al-Mahdi Islamic Centre",
+      "description": "A local Islamic center in Pickering serving the Muslim community in the Durham region, offering regular prayers and congregation events.",
+      "address": "2276 Brock Rd",
+      "city": "Pickering",
+      "latitude": 43.8745,
+      "longitude": -79.0832,
+      "category": "Explore",
+      "cost": "Free",
+      "sub_category": "Religious Landmarks",
+      "rank": 36
+    }
+]
+
 BASELINE_STAYS = [
     {
       "id": "fairmont-royal-york",
@@ -607,6 +701,83 @@ def fetch_live_trip_plans(weather_tone):
     except Exception as e:
         logging.error(f"Gemini {weather_tone} trip plans generation failed: {e}")
         return []
+
+def fetch_live_religious_landmarks():
+    """Discover prominent mosques, Islamic community centers, and prayer spaces across major GTA cities using Gemini with Search grounding."""
+    prompt = """
+    Identify prominent mosques, Islamic community centers, and active public prayer locations across the Greater Toronto Area (GTA) cities: Toronto, Mississauga, Brampton, Vaughan, Burlington, Pickering, and Oshawa.
+    Focus on places that serve daily congregations and Friday (Jummah) prayers.
+    
+    Structure the result strictly as a JSON array of objects:
+    [
+      {
+        "id": "mosque-{name_lowercase_slug}",
+        "title": "Name of the Mosque / Center",
+        "description": "Brief description highlighting facilities, prayer halls, congregation notes, transit accessibility, and community welcome.",
+        "address": "Street Address",
+        "city": "City Name (e.g. Toronto, Mississauga, Brampton, Vaughan, Burlington, Pickering, Oshawa)",
+        "latitude": 43.6532,
+        "longitude": -79.3832,
+        "category": "Explore",
+        "cost": "Free",
+        "sub_category": "Religious Landmarks"
+      }
+    ]
+    
+    Return ONLY the raw JSON array. Do not wrap it in markdown fences, and do not include extra chat text.
+    """
+    
+    logging.info("Querying Gemini with Google Search grounding for live GTA mosques...")
+    try:
+        response = gemini_client.models.generate_content(
+            model=GEMINI_MODEL,
+            contents=prompt,
+            config=types.GenerateContentConfig(
+                tools=[types.Tool(google_search=types.GoogleSearch())]
+            )
+        )
+        text = response.text.strip()
+        if text.startswith("```"):
+            lines = text.splitlines()
+            if lines[0].startswith("```json") or lines[0].startswith("```"):
+                text = "\n".join(lines[1:-1]) if lines[-1].startswith("```") else "\n".join(lines[1:])
+        
+        mosques = json.loads(text)
+        valid_mosques = []
+        for m in mosques:
+            if not all(k in m for k in ("id", "title", "description", "address", "city", "latitude", "longitude")):
+                continue
+            m["category"] = "Explore"
+            m["sub_category"] = "Religious Landmarks"
+            m["cost"] = "Free"
+            valid_mosques.append(m)
+            
+        logging.info(f"Retrieved {len(valid_mosques)} mosques successfully from Gemini.")
+        return valid_mosques
+    except Exception as e:
+        logging.error(f"Gemini mosques generation failed: {e}")
+        return []
+
+def merge_religious_landmarks(baseline, dynamic):
+    """Combines baseline mosques with dynamically crawled mosques without duplicates."""
+    seen_ids = set()
+    seen_titles = set()
+    merged = []
+    
+    for m in baseline:
+        merged.append(m)
+        seen_ids.add(m["id"])
+        seen_titles.add(m["title"].lower().strip())
+        
+    for m in dynamic:
+        slug = m["id"]
+        title_lower = m["title"].lower().strip()
+        if slug not in seen_ids and title_lower not in seen_titles:
+            merged.append(m)
+            seen_ids.add(slug)
+            seen_titles.add(title_lower)
+            
+    return merged
 
 def get_static_registry_data(stays):
     """Generates the researched GTA static tourist registry data (Explore, Food, Stay)."""
@@ -1288,6 +1459,21 @@ def main():
     elif existing_cold_trips:
         logging.info("Cold trip plans fetch failed; reusing existing cold plans from OCI.")
         registry_data["explore"].extend(existing_cold_trips)
+        
+    # Extract existing mosques from OCI explore list
+    existing_mosques = [p for p in existing_explore if p.get("sub_category") == "Religious Landmarks"]
+
+    # Fetch and append dynamic mosques
+    logging.info("Waiting 12 seconds to avoid Gemini rate limits...")
+    time.sleep(12)
+    dynamic_mosques = fetch_live_religious_landmarks()
+    if not dynamic_mosques and existing_mosques:
+        logging.info("Mosques fetch failed; reusing existing mosques from OCI.")
+        final_mosques = merge_religious_landmarks(BASELINE_RELIGIOUS_LANDMARKS, existing_mosques)
+    else:
+        final_mosques = merge_religious_landmarks(BASELINE_RELIGIOUS_LANDMARKS, dynamic_mosques)
+
+    registry_data["explore"].extend(final_mosques)
         
     registry_json = json.dumps(registry_data, indent=2, ensure_ascii=False)
     
