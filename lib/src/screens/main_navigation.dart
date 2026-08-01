@@ -5,6 +5,7 @@ import 'home_screen.dart';
 import 'discover_screen.dart';
 import 'events_screen.dart';
 import 'transit_screen.dart';
+import 'essentials_screen.dart';
 
 class MainNavigation extends StatefulWidget {
   const MainNavigation({super.key});
@@ -21,6 +22,7 @@ class _MainNavigationState extends State<MainNavigation> {
     const DiscoverScreen(),
     const EventsScreen(),
     const TransitScreen(),
+    const EssentialsScreen(),
   ];
 
   @override
@@ -72,6 +74,11 @@ class _MainNavigationState extends State<MainNavigation> {
               icon: Icon(Icons.directions_subway_outlined),
               activeIcon: Icon(Icons.directions_subway, size: 26),
               label: 'Transit',
+            ),
+            BottomNavigationBarItem(
+              icon: Icon(Icons.business_center_outlined),
+              activeIcon: Icon(Icons.business_center, size: 26),
+              label: 'Essentials',
             ),
           ],
         ),
