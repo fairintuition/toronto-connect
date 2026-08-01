@@ -524,6 +524,83 @@ def merge_stays(baseline, dynamic):
             
     return merged
 
+def fetch_live_trip_plans(weather_tone):
+    """Discover and generate 1-day, 3-day, and 7-day trip plans across major starting cities,
+    optimized for either warm (summer) or cold (winter/rainy) weather conditions using Gemini with Search grounding."""
+    target_cities = ["Toronto", "Mississauga", "Brampton", "Vaughan", "Burlington", "Oshawa"]
+    cities_str = ", ".join(target_cities)
+    
+    desc_opt = "sunny, warm summer weather (focusing on outdoor walking tours, beaches, waterfront parks, gardens, and open-air patios)" if weather_tone == "warm" else "cold winter, snowy, or heavy rainy weather (focusing on indoor galleries, science centers, shopping malls, PATH systems, and indoor entertainment)"
+
+    prompt = f"""
+    Create custom 1-Day, 3-Day, and 7-Day travel itineraries starting from different hub cities in the Greater Toronto Area (GTA).
+    The starting hub cities are: {cities_str}.
+    
+    You MUST generate the "{weather_tone}" version of the itineraries for each starting city and duration.
+    The itineraries must be highly optimized for {desc_opt}.
+    
+    Structure the result strictly as a JSON array of objects:
+    [
+      {{
+        "id": "trip-{{1day/3day/7day}}-{{city_name_lowercase}}-{weather_tone}",
+        "title": "{{1-Day / 3-Day / 7-Day}} Itinerary starting from {{City}}",
+        "description": "Day-by-day plan with concrete times and specific spots. Format with clean newlines (\\\\n) and bullet points. Mention transit notes where appropriate.",
+        "address": "Starting Hub (e.g. Union Station, Square One Terminal, Brampton GO)",
+        "city": "{{Toronto/Mississauga/Brampton/Vaughan/Burlington/Oshawa}}",
+        "latitude": 43.6532,
+        "longitude": -79.3832,
+        "category": "Explore",
+        "cost": "Estimated admission or transportation cost",
+        "sub_category": "{{Day Trips / 3-Day Trips / 7-Day Trips}}"
+      }}
+    ]
+    
+    You must ensure that:
+    - The itineraries are realistic, with transit-friendly local routing.
+    - Toronto itineraries utilize the PATH and TTC Subway for the cold version, and Toronto Islands/Harbourfront/Beaches for the warm version.
+    - Vaughan itineraries include Wonderland/Kortright for warm, and Vaughan Mills/LEGOLAND/indoor parks for cold.
+    - Burlington/Mississauga/Brampton/Oshawa itineraries highlight regional local highlights (e.g., Royal Botanical Gardens for Burlington, Square One/Celebration Square for Mississauga, Gage Park for Brampton, Parkwood Estate for Oshawa).
+    
+    Return ONLY the raw JSON array. Do not wrap it in markdown fences, and do not include extra chat text.
+    """
+    
+    logging.info(f"Querying Gemini with Google Search grounding for dynamic GTA {weather_tone} trip plans...")
+    try:
+        response = gemini_client.models.generate_content(
+            model="gemini-2.5-flash",
+            contents=prompt,
+            config=types.GenerateContentConfig(
+                tools=[types.Tool(google_search=types.GoogleSearch())]
+            )
+        )
+        text = response.text.strip()
+        if text.startswith("```"):
+            lines = text.splitlines()
+            if lines[0].startswith("```json") or lines[0].startswith("```"):
+                text = "\n".join(lines[1:-1]) if lines[-1].startswith("```") else "\n".join(lines[1:])
+        
+        trip_plans = json.loads(text)
+        valid_plans = []
+        for p in trip_plans:
+            if not all(k in p for k in ("id", "title", "description", "address", "city", "latitude", "longitude", "category", "cost", "sub_category")):
+                continue
+            p["category"] = "Explore"
+            id_lower = p["id"].lower()
+            if "1day" in id_lower or "1-day" in id_lower:
+                p["sub_category"] = "Day Trips"
+            elif "3day" in id_lower or "3-day" in id_lower:
+                p["sub_category"] = "3-Day Trips"
+            elif "7day" in id_lower or "7-day" in id_lower:
+                p["sub_category"] = "7-Day Trips"
+            
+            valid_plans.append(p)
+            
+        logging.info(f"Retrieved {len(valid_plans)} {weather_tone} trip plans successfully from Gemini.")
+        return valid_plans
+    except Exception as e:
+        logging.error(f"Gemini {weather_tone} trip plans generation failed: {e}")
+        return []
+
 def get_static_registry_data(stays):
     """Generates the researched GTA static tourist registry data (Explore, Food, Stay)."""
     return {
@@ -1160,6 +1237,16 @@ def main():
     dynamic_stays = fetch_live_stays()
     final_stays = merge_stays(BASELINE_STAYS, dynamic_stays)
     registry_data = get_static_registry_data(final_stays)
+    
+    # Fetch and append dynamic trip plans (warm and cold versions separately to avoid timeouts)
+    warm_trips = fetch_live_trip_plans("warm")
+    if warm_trips:
+        registry_data["explore"].extend(warm_trips)
+        
+    cold_trips = fetch_live_trip_plans("cold")
+    if cold_trips:
+        registry_data["explore"].extend(cold_trips)
+        
     registry_json = json.dumps(registry_data, indent=2, ensure_ascii=False)
     
     try:

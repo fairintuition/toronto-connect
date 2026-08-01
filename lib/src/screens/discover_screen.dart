@@ -45,6 +45,8 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
       setState(() {
         _currentPosition = pos;
       });
+      Provider.of<WeatherState>(context, listen: false)
+          .fetchLiveWeather(pos.latitude, pos.longitude);
     }
   }
 
@@ -241,7 +243,7 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
               }).toList(),
             ),
           ),
-          if (_activeTab == 'Stay') ...[
+          if (_activeTab == 'Stay' || _activeTab == 'Trip Plans') ...[
             const SizedBox(height: 8),
             SingleChildScrollView(
               scrollDirection: Axis.horizontal,
@@ -253,7 +255,8 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
                   'Brampton',
                   'Vaughan',
                   'Burlington',
-                  'Pickering'
+                  if (_activeTab == 'Stay') 'Pickering',
+                  if (_activeTab == 'Trip Plans') 'Oshawa',
                 ].map((city) {
                   final isSelected = _selectedCity == city;
                   return Padding(
@@ -398,6 +401,16 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
         return explore.where((p) => p.subCategory == 'Landmarks' || p.subCategory == 'Nature Trails').toList();
       case 'Trip Plans':
         final explore = registry['explore'] ?? [];
+        final weatherState = Provider.of<WeatherState>(context, listen: false);
+        final isCold = weatherState.temperature < 5.0 ||
+            weatherState.condition == WeatherCondition.blizzard ||
+            weatherState.condition == WeatherCondition.rainy;
+        final weatherTag = isCold ? 'cold' : 'warm';
+        
+        final filtered = explore.where((p) =>
+            (p.subCategory?.contains('Trips') ?? false) &&
+            p.id.toLowerCase().endsWith('-$weatherTag')).toList();
+        if (filtered.isNotEmpty) return filtered;
         return explore.where((p) => p.subCategory?.contains('Trips') ?? false).toList();
       case 'Food':
         return registry['food'] ?? [];
@@ -425,8 +438,8 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
       results = results.where((p) => p.subCategory == _activeFilterTag).toList();
     }
 
-    // 2.5 Apply City Filter (Stay tab only)
-    if (_activeTab == 'Stay' && _selectedCity != 'All') {
+    // 2.5 Apply City Filter (Stay or Trip Plans tabs)
+    if ((_activeTab == 'Stay' || _activeTab == 'Trip Plans') && _selectedCity != 'All') {
       results = results.where((p) => p.city.toLowerCase() == _selectedCity.toLowerCase()).toList();
     }
 
@@ -569,88 +582,90 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
       ),
       builder: (context) {
         return SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.all(24.0),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                      decoration: BoxDecoration(
-                        color: AppTheme.primary.withOpacity(0.15),
-                        borderRadius: BorderRadius.circular(4),
+          child: SingleChildScrollView(
+            child: Padding(
+              padding: const EdgeInsets.all(24.0),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                        decoration: BoxDecoration(
+                          color: AppTheme.primary.withOpacity(0.15),
+                          borderRadius: BorderRadius.circular(4),
+                        ),
+                        child: Text(
+                          place.category.toUpperCase(),
+                          style: const TextStyle(color: AppTheme.primary, fontSize: 10, fontWeight: FontWeight.bold),
+                        ),
                       ),
-                      child: Text(
-                        place.category.toUpperCase(),
-                        style: const TextStyle(color: AppTheme.primary, fontSize: 10, fontWeight: FontWeight.bold),
+                      if (proximity.isNotEmpty)
+                        Text(
+                          proximity,
+                          style: const TextStyle(color: AppTheme.secondary, fontWeight: FontWeight.bold, fontSize: 12),
+                        ),
+                    ],
+                  ),
+                  const SizedBox(height: 14),
+                  Text(
+                    place.title,
+                    style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold),
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    '${place.address}, ${place.city}',
+                    style: const TextStyle(color: AppTheme.textSecondary, fontSize: 13),
+                  ),
+                  const SizedBox(height: 16),
+                  const Divider(color: AppTheme.border),
+                  const SizedBox(height: 12),
+                  Text(
+                    place.description,
+                    style: const TextStyle(fontSize: 14, height: 1.5, color: AppTheme.textPrimary),
+                  ),
+                  const SizedBox(height: 20),
+                  const Text(
+                    'Transit & Access Notes:',
+                    style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
+                  ),
+                  const SizedBox(height: 6),
+                  Row(
+                    children: [
+                      const Icon(Icons.commute, size: 14, color: AppTheme.secondary),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          place.city == 'Toronto'
+                              ? 'Accessible via TTC Subway Line networks.'
+                              : 'Requires cross-boundary transfer (TTC to GO Train integration).',
+                          style: const TextStyle(fontSize: 12, color: AppTheme.textSecondary),
+                        ),
                       ),
-                    ),
-                    if (proximity.isNotEmpty)
-                      Text(
-                        proximity,
-                        style: const TextStyle(color: AppTheme.secondary, fontWeight: FontWeight.bold, fontSize: 12),
-                      ),
-                  ],
-                ),
-                const SizedBox(height: 14),
-                Text(
-                  place.title,
-                  style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold),
-                ),
-                const SizedBox(height: 6),
-                Text(
-                  '${place.address}, ${place.city}',
-                  style: const TextStyle(color: AppTheme.textSecondary, fontSize: 13),
-                ),
-                const SizedBox(height: 16),
-                const Divider(color: AppTheme.border),
-                const SizedBox(height: 12),
-                Text(
-                  place.description,
-                  style: const TextStyle(fontSize: 14, height: 1.5, color: AppTheme.textPrimary),
-                ),
-                const SizedBox(height: 20),
-                const Text(
-                  'Transit & Access Notes:',
-                  style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
-                ),
-                const SizedBox(height: 6),
-                Row(
-                  children: [
-                    const Icon(Icons.commute, size: 14, color: AppTheme.secondary),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: Text(
-                        place.city == 'Toronto'
-                            ? 'Accessible via TTC Subway Line networks.'
-                            : 'Requires cross-boundary transfer (TTC to GO Train integration).',
-                        style: const TextStyle(fontSize: 12, color: AppTheme.textSecondary),
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 24),
-                SizedBox(
-                  width: double.infinity,
-                  child: ElevatedButton.icon(
-                    onPressed: () => _openDirections(place),
-                    icon: const Icon(Icons.map_rounded, size: 16, color: Colors.white),
-                    label: const Text('Get Directions', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: AppTheme.secondary,
-                      foregroundColor: Colors.white,
-                      padding: const EdgeInsets.symmetric(vertical: 14),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(12),
+                    ],
+                  ),
+                  const SizedBox(height: 24),
+                  SizedBox(
+                    width: double.infinity,
+                    child: ElevatedButton.icon(
+                      onPressed: () => _openDirections(place),
+                      icon: const Icon(Icons.map_rounded, size: 16, color: Colors.white),
+                      label: const Text('Get Directions', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: AppTheme.secondary,
+                        foregroundColor: Colors.white,
+                        padding: const EdgeInsets.symmetric(vertical: 14),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12),
+                        ),
                       ),
                     ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
         );
