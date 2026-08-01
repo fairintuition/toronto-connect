@@ -243,7 +243,7 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
               }).toList(),
             ),
           ),
-          if (_activeTab == 'Stay' || _activeTab == 'Trip Plans') ...[
+          if (_activeTab == 'Stay' || _activeTab == 'Trip Plans' || (_activeTab == 'Explore' && _activeFilterTag == 'Religious Landmarks')) ...[
             const SizedBox(height: 8),
             SingleChildScrollView(
               scrollDirection: Axis.horizontal,
@@ -255,8 +255,8 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
                   'Brampton',
                   'Vaughan',
                   'Burlington',
-                  if (_activeTab == 'Stay') 'Pickering',
-                  if (_activeTab == 'Trip Plans') 'Oshawa',
+                  if (_activeTab == 'Stay' || _activeFilterTag == 'Religious Landmarks') 'Pickering',
+                  if (_activeTab == 'Trip Plans' || _activeFilterTag == 'Religious Landmarks') 'Oshawa',
                 ].map((city) {
                   final isSelected = _selectedCity == city;
                   return Padding(
@@ -374,6 +374,7 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
           if (selected) {
             setState(() {
               _activeFilterTag = tagValue;
+              _selectedCity = 'All'; // Reset city filter on tag change
             });
           }
         },
@@ -442,8 +443,9 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
       results = results.where((p) => p.subCategory == _activeFilterTag).toList();
     }
 
-    // 2.5 Apply City Filter (Stay or Trip Plans tabs)
-    if ((_activeTab == 'Stay' || _activeTab == 'Trip Plans') && _selectedCity != 'All') {
+    // 2.5 Apply City Filter (Stay, Trip Plans, or Explore Mosques sub-categories)
+    final isMosquesFilter = _activeTab == 'Explore' && _activeFilterTag == 'Religious Landmarks';
+    if ((_activeTab == 'Stay' || _activeTab == 'Trip Plans' || isMosquesFilter) && _selectedCity != 'All') {
       results = results.where((p) => p.city.toLowerCase() == _selectedCity.toLowerCase()).toList();
     }
 
