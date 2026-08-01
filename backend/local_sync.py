@@ -116,16 +116,25 @@ def fetch_live_events():
         return []
 
 def merge_and_prune_events(existing_events, new_events):
-    """Merge existing and new events by unique 'id' and prune events older than 90 days."""
+    """Merge existing and new events by unique 'id' and prune events older than 90 days,
+    while always preserving manual overrides."""
     merged = {e["id"]: e for e in existing_events}
     for e in new_events:
-        merged[e["id"]] = e
+        eid = e["id"]
+        if eid in merged and merged[eid].get("is_manual") is True:
+            # Preserve manual override event
+            continue
+        merged[eid] = e
         
     today = datetime.date.today()
     three_months_ago = today - datetime.timedelta(days=90)
     
     active_and_history = []
     for e in merged.values():
+        if e.get("is_manual") is True:
+            active_and_history.append(e)
+            continue
+            
         end_date_str = e.get("end_date") or e.get("start_date")
         if end_date_str:
             try:
@@ -600,25 +609,54 @@ def fetch_live_stays():
         logging.error(f"Gemini stay generation failed: {e}")
         return []
 
-def merge_stays(baseline, dynamic):
-    """Merges baseline stays with dynamically discovered stays, avoiding duplicates by title/id."""
-    seen_ids = set()
-    seen_titles = set()
+def merge_registry_items(baseline, existing, dynamic=None):
+    """Merges baseline items, existing OCI items, and newly crawled dynamic items,
+    prioritizing manual override items (where 'is_manual' is True) and baseline updates."""
     merged = []
+    seen_ids = set()
     
-    for s in baseline:
-        merged.append(s)
-        seen_ids.add(s["id"])
-        seen_titles.add(s["title"].lower().strip())
-        
-    for s in dynamic:
-        slug = s["id"]
-        title_lower = s["title"].lower().strip()
-        if slug not in seen_ids and title_lower not in seen_titles:
-            merged.append(s)
-            seen_ids.add(slug)
-            seen_titles.add(title_lower)
+    # 1. First, preserve any manual overrides from the existing OCI file
+    if existing:
+        for item in existing:
+            if item.get("is_manual") is True:
+                merged.append(item)
+                seen_ids.add(item["id"])
+                
+    # 2. Next, add baseline items (if they weren't already added as manual overrides)
+    for item in baseline:
+        if item["id"] not in seen_ids:
+            existing_match = next((x for x in existing if x["id"] == item["id"]), None) if existing else None
+            if existing_match:
+                # Merge existing details but keep it as non-manual unless user specified
+                merged_item = {**existing_match, **item}
+                if existing_match.get("is_manual"):
+                    merged_item["is_manual"] = True
+                merged.append(merged_item)
+            else:
+                merged.append(item)
+            seen_ids.add(item["id"])
             
+    # 3. Next, add any other existing non-manual items that might have been uploaded previously
+    if existing:
+        for item in existing:
+            if item["id"] not in seen_ids:
+                merged.append(item)
+                seen_ids.add(item["id"])
+                
+    # 4. Finally, add newly crawled dynamic items (if provided)
+    if dynamic:
+        for item in dynamic:
+            if item["id"] not in seen_ids:
+                title_lower = item["title"].lower().strip()
+                duplicate = False
+                for m in merged:
+                    if m["title"].lower().strip() == title_lower:
+                        duplicate = True
+                        break
+                if not duplicate:
+                    merged.append(item)
+                    seen_ids.add(item["id"])
+                    
     return merged
 
 def fetch_live_trip_plans(weather_tone):
@@ -1420,59 +1458,58 @@ def main():
     except Exception as e:
         logging.warning(f"Could not retrieve existing static registry from OCI (falling back to baseline): {e}")
 
-    # Compile and Upload Static Registry (Explore, Food, Stay)
+    # Compile Stays
+    existing_stays = existing_registry.get("stay", [])
     logging.info("Waiting 12 seconds to avoid Gemini rate limits...")
     time.sleep(12)
     dynamic_stays = fetch_live_stays()
-    if not dynamic_stays and existing_registry:
-        existing_stays = existing_registry.get("stay", [])
-        if existing_stays:
-            logging.info("Stays fetch failed; reusing existing stays from OCI.")
-            final_stays = merge_stays(BASELINE_STAYS, existing_stays)
-        else:
-            final_stays = merge_stays(BASELINE_STAYS, [])
-    else:
-        final_stays = merge_stays(BASELINE_STAYS, dynamic_stays)
-        
-    registry_data = get_static_registry_data(final_stays)
+    final_stays = merge_registry_items(BASELINE_STAYS, existing_stays, dynamic_stays)
     
-    # Extract existing trip plans from OCI explore list
+    # Get baseline explore and food items
+    baseline_registry = get_static_registry_data([])
+    baseline_explore = baseline_registry.get("explore", [])
+    baseline_food = baseline_registry.get("food", [])
+    
+    # Compile Landmarks & Nature Trails (separating them from trip plans/mosques in explore list)
     existing_explore = existing_registry.get("explore", [])
+    baseline_landmarks = [p for p in baseline_explore if p.get("sub_category") in ("Landmarks", "Nature Trails")]
+    existing_landmarks = [p for p in existing_explore if p.get("sub_category") in ("Landmarks", "Nature Trails")]
+    final_landmarks = merge_registry_items(baseline_landmarks, existing_landmarks)
+    
+    # Compile Food (Restaurants)
+    existing_food = existing_registry.get("food", [])
+    final_food = merge_registry_items(baseline_food, existing_food)
+    
+    registry_data = {
+        "explore": final_landmarks,
+        "food": final_food,
+        "stay": final_stays
+    }
+    
+    # Compile Trip Plans: Extract existing, crawl new, merge
     existing_warm_trips = [p for p in existing_explore if p.get("id", "").endswith("-warm")]
     existing_cold_trips = [p for p in existing_explore if p.get("id", "").endswith("-cold")]
     
-    # Fetch and append dynamic trip plans (warm and cold versions separately to avoid timeouts)
+    # Warm trip plans
     logging.info("Waiting 12 seconds to avoid Gemini rate limits...")
     time.sleep(12)
     warm_trips = fetch_live_trip_plans("warm")
-    if warm_trips:
-        registry_data["explore"].extend(warm_trips)
-    elif existing_warm_trips:
-        logging.info("Warm trip plans fetch failed; reusing existing warm plans from OCI.")
-        registry_data["explore"].extend(existing_warm_trips)
-        
+    final_warm_trips = merge_registry_items([], existing_warm_trips, warm_trips)
+    registry_data["explore"].extend(final_warm_trips)
+    
+    # Cold trip plans
     logging.info("Waiting 12 seconds to avoid Gemini rate limits...")
     time.sleep(12)
     cold_trips = fetch_live_trip_plans("cold")
-    if cold_trips:
-        registry_data["explore"].extend(cold_trips)
-    elif existing_cold_trips:
-        logging.info("Cold trip plans fetch failed; reusing existing cold plans from OCI.")
-        registry_data["explore"].extend(existing_cold_trips)
-        
-    # Extract existing mosques from OCI explore list
+    final_cold_trips = merge_registry_items([], existing_cold_trips, cold_trips)
+    registry_data["explore"].extend(final_cold_trips)
+    
+    # Mosques: Extract existing, crawl new, merge
     existing_mosques = [p for p in existing_explore if p.get("sub_category") == "Religious Landmarks"]
-
-    # Fetch and append dynamic mosques
     logging.info("Waiting 12 seconds to avoid Gemini rate limits...")
     time.sleep(12)
     dynamic_mosques = fetch_live_religious_landmarks()
-    if not dynamic_mosques and existing_mosques:
-        logging.info("Mosques fetch failed; reusing existing mosques from OCI.")
-        final_mosques = merge_religious_landmarks(BASELINE_RELIGIOUS_LANDMARKS, existing_mosques)
-    else:
-        final_mosques = merge_religious_landmarks(BASELINE_RELIGIOUS_LANDMARKS, dynamic_mosques)
-
+    final_mosques = merge_registry_items(BASELINE_RELIGIOUS_LANDMARKS, existing_mosques, dynamic_mosques)
     registry_data["explore"].extend(final_mosques)
         
     registry_json = json.dumps(registry_data, indent=2, ensure_ascii=False)
