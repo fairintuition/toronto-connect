@@ -44,6 +44,7 @@ class _EssentialsScreenState extends State<EssentialsScreen> with SingleTickerPr
   Position? _currentPosition;
   double _userHeading = 0.0; // Simulated user heading in degrees (can be rotated manually)
   String _searchQuery = '';
+  bool _sortByProximity = false;
 
   // Baseline GTA data lists
   final List<EssentialLocation> _locations = [
@@ -437,6 +438,11 @@ class _EssentialsScreenState extends State<EssentialsScreen> with SingleTickerPr
   void initState() {
     super.initState();
     _tabController = TabController(length: 5, vsync: this);
+    _tabController.addListener(() {
+      if (_tabController.indexIsChanging) {
+        setState(() {}); // Force rebuild when tab changes to refresh search/proximity switch display
+      }
+    });
     _resolveLocation();
   }
 
@@ -498,14 +504,19 @@ class _EssentialsScreenState extends State<EssentialsScreen> with SingleTickerPr
           .toList();
     }
 
-    // Sort by proximity
-    final sorted = _locationService.rankByProximity<EssentialLocation>(
-      items: filtered,
-      userLat: userLat,
-      userLng: userLng,
-      getLat: (l) => l.latitude,
-      getLng: (l) => l.longitude,
-    );
+    final List<EssentialLocation> sorted;
+    if (_sortByProximity && _currentPosition != null) {
+      sorted = _locationService.rankByProximity<EssentialLocation>(
+        items: filtered,
+        userLat: userLat,
+        userLng: userLng,
+        getLat: (l) => l.latitude,
+        getLng: (l) => l.longitude,
+      );
+    } else {
+      sorted = List.from(filtered);
+      sorted.sort((a, b) => a.title.toLowerCase().compareTo(b.title.toLowerCase()));
+    }
 
     if (sorted.isEmpty) {
       return Center(
@@ -682,6 +693,40 @@ class _EssentialsScreenState extends State<EssentialsScreen> with SingleTickerPr
               );
             },
           ),
+          if (_tabController.index == 1 || _tabController.index == 2 || _tabController.index == 3)
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Row(
+                    children: [
+                      Icon(Icons.near_me,
+                          size: 16,
+                          color: _sortByProximity ? activeColor : AppTheme.textSecondary),
+                      const SizedBox(width: 8),
+                      Text(
+                        'Sort by Proximity (Nearest First)',
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                          color: _sortByProximity ? activeColor : AppTheme.textSecondary,
+                        ),
+                      ),
+                    ],
+                  ),
+                  Switch(
+                    value: _sortByProximity,
+                    onChanged: (val) {
+                      setState(() {
+                        _sortByProximity = val;
+                      });
+                    },
+                    activeColor: activeColor,
+                  ),
+                ],
+              ),
+            ),
           Expanded(
             child: TabBarView(
               controller: _tabController,

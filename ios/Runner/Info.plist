@@ -52,5 +52,9 @@
 		<string>googlechromes</string>
 		<string>comgooglemaps</string>
 	</array>
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>This app requires location access to find nearby essential stores, restaurants, pharmacies, and calculate the dynamic Qibla compass bearing.</string>
+	<key>NSLocationAlwaysAndWhenInUseUsageDescription</key>
+	<string>This app requires location access to find nearby essential stores, restaurants, pharmacies, and calculate the dynamic Qibla compass bearing.</string>
 </dict>
 </plist>
