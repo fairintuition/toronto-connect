@@ -1,8 +1,10 @@
 import 'dart:math' as math;
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:geolocator/geolocator.dart';
+import 'package:flutter_compass/flutter_compass.dart';
 import '../services/location_service.dart';
 import '../services/weather_service.dart';
 import '../theme/app_theme.dart';
@@ -46,6 +48,8 @@ class _EssentialsScreenState extends State<EssentialsScreen> with SingleTickerPr
   String _searchQuery = '';
   bool _sortByProximity = false;
   LocationPermission? _permissionStatus;
+  StreamSubscription<CompassEvent>? _compassSubscription;
+  double? _deviceHeading;
 
   // Baseline GTA data lists
   final List<EssentialLocation> _locations = [
@@ -445,12 +449,28 @@ class _EssentialsScreenState extends State<EssentialsScreen> with SingleTickerPr
       }
     });
     _resolveLocation();
+    _initCompass();
   }
 
   @override
   void dispose() {
     _tabController.dispose();
+    _compassSubscription?.cancel();
     super.dispose();
+  }
+
+  void _initCompass() {
+    try {
+      _compassSubscription = FlutterCompass.events?.listen((CompassEvent event) {
+        if (mounted) {
+          setState(() {
+            _deviceHeading = event.heading;
+          });
+        }
+      });
+    } catch (e) {
+      debugPrint("Compass sensor error: $e");
+    }
   }
 
   Future<void> _resolveLocation() async {
@@ -836,7 +856,8 @@ class _EssentialsScreenState extends State<EssentialsScreen> with SingleTickerPr
   // Render Interactive Qibla Compass Tab
   Widget _buildQiblaCompass(Color activeColor) {
     final qiblaAngle = _getQiblaAngle();
-    final userHeadingRad = _userHeading * math.pi / 180.0;
+    final double heading = _deviceHeading ?? _userHeading;
+    final userHeadingRad = heading * math.pi / 180.0;
     final qiblaAngleRad = qiblaAngle * math.pi / 180.0;
 
     // Relative angle of Mecca from current phone simulated direction
@@ -907,175 +928,37 @@ class _EssentialsScreenState extends State<EssentialsScreen> with SingleTickerPr
               ),
             ),
           Text(
-            'Qibla direction finder based on GPS coordinates. Drag or rotate dial to align True North (N).',
+            'Keep your phone flat. Rotate until the green indicator aligns with the top pointer to face Mecca.',
             textAlign: TextAlign.center,
             style: Theme.of(context).textTheme.bodyMedium,
           ),
-          const SizedBox(height: 24),
+          const SizedBox(height: 20),
+
+          // Large Apple-style digital heading readout
+          _buildHeadingReadout(activeColor),
+          const SizedBox(height: 28),
           
-          // Drag-to-Rotate visual Compass
+          // Rotating visual Compass dial (Drag-to-Rotate supported when sensor is inactive)
           GestureDetector(
-            onPanUpdate: (details) {
-              // Calculate delta angle based on pan position relative to center
+            onPanUpdate: _deviceHeading != null ? null : (details) {
               final size = MediaQuery.of(context).size.width - 48;
               final center = size / 2;
               final dx = details.localPosition.dx - center;
               final dy = details.localPosition.dy - center;
               double angle = math.atan2(dy, dx) * 180.0 / math.pi;
-              angle = (angle + 360.0) % 360.0;
+              // Align touch 90-deg offset so N is at top
+              angle = (angle + 90.0 + 360.0) % 360.0;
               setState(() {
                 _userHeading = angle;
               });
             },
-            child: Stack(
-              alignment: Alignment.center,
-              children: [
-                // Outer Dial (Rotates based on simulated phone heading)
-                Transform.rotate(
-                  angle: -userHeadingRad,
-                  child: Container(
-                    width: 260,
-                    height: 260,
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      color: AppTheme.surfaceGlass,
-                      border: Border.all(color: AppTheme.border, width: 2),
-                    ),
-                    child: Stack(
-                      children: [
-                        // Compass labels
-                        Align(
-                          alignment: Alignment.topCenter,
-                          child: Padding(
-                            padding: const EdgeInsets.only(top: 8.0),
-                            child: Text(
-                              'N',
-                              style: TextStyle(
-                                fontSize: 20,
-                                fontWeight: FontWeight.bold,
-                                color: activeColor,
-                              ),
-                            ),
-                          ),
-                        ),
-                        Align(
-                          alignment: Alignment.bottomCenter,
-                          child: Padding(
-                            padding: const EdgeInsets.only(bottom: 8.0),
-                            child: Text(
-                              'S',
-                              style: TextStyle(
-                                fontSize: 16,
-                                fontWeight: FontWeight.bold,
-                                color: AppTheme.textSecondary,
-                              ),
-                            ),
-                          ),
-                        ),
-                        Align(
-                          alignment: Alignment.centerLeft,
-                          child: Padding(
-                            padding: const EdgeInsets.only(left: 8.0),
-                            child: Text(
-                              'W',
-                              style: TextStyle(
-                                fontSize: 16,
-                                fontWeight: FontWeight.bold,
-                                color: AppTheme.textSecondary,
-                              ),
-                            ),
-                          ),
-                        ),
-                        Align(
-                          alignment: Alignment.centerRight,
-                          child: Padding(
-                            padding: const EdgeInsets.only(right: 8.0),
-                            child: Text(
-                              'E',
-                              style: TextStyle(
-                                fontSize: 16,
-                                fontWeight: FontWeight.bold,
-                                color: AppTheme.textSecondary,
-                              ),
-                            ),
-                          ),
-                        ),
-                        
-                        // Diagonal ticks indicators
-                        Center(
-                          child: Container(
-                            width: 140,
-                            height: 140,
-                            decoration: BoxDecoration(
-                              shape: BoxShape.circle,
-                              border: Border.all(
-                                color: AppTheme.border.withOpacity(0.3),
-                                width: 1,
-                              ),
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-
-                // Qibla pointer needle pointing to Kaaba (rotates dynamically relative to compass)
-                Transform.rotate(
-                  angle: relativeAngleRad,
-                  child: SizedBox(
-                    width: 230,
-                    height: 230,
-                    child: Stack(
-                      alignment: Alignment.center,
-                      children: [
-                        // Indicator Arrow pointing to Mecca
-                        Align(
-                          alignment: Alignment.topCenter,
-                          child: Column(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              const Icon(
-                                Icons.place,
-                                color: Colors.greenAccent,
-                                size: 28,
-                              ),
-                              const SizedBox(height: 2),
-                              Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                                decoration: BoxDecoration(
-                                  color: Colors.greenAccent.withOpacity(0.2),
-                                  borderRadius: BorderRadius.circular(4),
-                                ),
-                                child: const Text(
-                                  'KIBLA',
-                                  style: TextStyle(
-                                    fontSize: 8,
-                                    fontWeight: FontWeight.bold,
-                                    color: Colors.greenAccent,
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                        // Circular center pin
-                        Container(
-                          width: 20,
-                          height: 20,
-                          decoration: const BoxDecoration(
-                            color: Colors.greenAccent,
-                            shape: BoxShape.circle,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ],
-            ),
+            child: _buildCompassDial(activeColor, qiblaAngle),
           ),
-          const SizedBox(height: 32),
+          const SizedBox(height: 24),
+
+          // Facing Qibla Status Glow Bar
+          _buildAlignmentStatusRow(heading, qiblaAngle),
+          const SizedBox(height: 20),
 
           // Detail cards with calculations
           Card(
@@ -1107,20 +990,6 @@ class _EssentialsScreenState extends State<EssentialsScreen> with SingleTickerPr
                       ),
                     ],
                   ),
-                  const SizedBox(height: 12),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      const Text('Simulated Heading:'),
-                      Text(
-                        '${_userHeading.toStringAsFixed(0)}°',
-                        style: TextStyle(
-                          fontWeight: FontWeight.bold,
-                          color: activeColor,
-                        ),
-                      ),
-                    ],
-                  ),
                   const Divider(height: 24),
                   Text(
                     'Note: From North America, the shortest path on a spherical Earth (Great Circle) points Northeast (~54.7° NE), which is the correct Qibla direction, unlike the Southeast path seen on flat map projections.',
@@ -1138,5 +1007,268 @@ class _EssentialsScreenState extends State<EssentialsScreen> with SingleTickerPr
         ],
       ),
     );
+  }
+
+  // Large digital heading readout matching Apple style
+  Widget _buildHeadingReadout(Color activeColor) {
+    final double heading = _deviceHeading ?? _userHeading;
+    final String directionText = _getCardinalDirection(heading);
+
+    return Column(
+      children: [
+        Text(
+          '${heading.toStringAsFixed(0)}° $directionText',
+          style: Theme.of(context).textTheme.displayLarge?.copyWith(
+                fontSize: 56,
+                fontWeight: FontWeight.w200, // Thin modern font like Apple
+                letterSpacing: -1,
+              ),
+        ),
+        const SizedBox(height: 4),
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+          decoration: BoxDecoration(
+            color: _deviceHeading != null ? Colors.greenAccent.withOpacity(0.1) : AppTheme.border.withOpacity(0.5),
+            borderRadius: BorderRadius.circular(20),
+            border: Border.all(
+              color: _deviceHeading != null ? Colors.greenAccent.withOpacity(0.3) : AppTheme.border,
+              width: 1,
+            ),
+          ),
+          child: Text(
+            _deviceHeading != null ? 'DEVICE COMPASS SENSOR ACTIVE' : 'SIMULATED COMPASS (DRAG DIAL TO ROTATE)',
+            style: TextStyle(
+              fontSize: 8,
+              fontWeight: FontWeight.bold,
+              letterSpacing: 1.2,
+              color: _deviceHeading != null ? Colors.greenAccent : AppTheme.textSecondary,
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  // Circular Compass Dial
+  Widget _buildCompassDial(Color activeColor, double qiblaAngle) {
+    final double heading = _deviceHeading ?? _userHeading;
+    final headingRad = heading * math.pi / 180.0;
+
+    return Stack(
+      alignment: Alignment.center,
+      children: [
+        // Stationary Top Pointer line (12 o'clock, showing current heading orientation)
+        Positioned(
+          top: 0,
+          child: Container(
+            width: 3,
+            height: 16,
+            decoration: BoxDecoration(
+              color: Colors.redAccent,
+              borderRadius: BorderRadius.circular(2),
+              boxShadow: [
+                BoxShadow(
+                  color: Colors.redAccent.withOpacity(0.5),
+                  blurRadius: 4,
+                ),
+              ],
+            ),
+          ),
+        ),
+
+        // Rotating Dial Ring
+        Transform.rotate(
+          angle: -headingRad,
+          child: Container(
+            width: 270,
+            height: 270,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: AppTheme.surfaceGlass,
+              border: Border.all(
+                color: AppTheme.border.withOpacity(0.6),
+                width: 2.5,
+              ),
+            ),
+            child: Stack(
+              children: [
+                // Degree ticks every 30 degrees (like Apple compass)
+                ...List.generate(12, (index) {
+                  final angle = index * 30.0;
+                  final angleRad = angle * math.pi / 180.0;
+                  final isCardinal = index % 3 == 0; // N, E, S, W
+
+                  return Transform.rotate(
+                    angle: angleRad,
+                    child: Align(
+                      alignment: Alignment.topCenter,
+                      child: Container(
+                        margin: const EdgeInsets.only(top: 4.0),
+                        width: isCardinal ? 2.5 : 1.0,
+                        height: isCardinal ? 12 : 8,
+                        color: isCardinal ? AppTheme.textPrimary : AppTheme.textSecondary.withOpacity(0.4),
+                      ),
+                    ),
+                  );
+                }),
+
+                // Cardinal text labels N, E, S, W
+                _buildCardinalLabel('N', 0, activeColor, isBold: true),
+                _buildCardinalLabel('E', 90, AppTheme.textPrimary),
+                _buildCardinalLabel('S', 180, AppTheme.textSecondary),
+                _buildCardinalLabel('W', 270, AppTheme.textSecondary),
+
+                // Numbers inside dial (30, 60, 120, 150, 210, 240, 300, 330)
+                _buildDegreeLabel('30', 30),
+                _buildDegreeLabel('60', 60),
+                _buildDegreeLabel('120', 120),
+                _buildDegreeLabel('150', 150),
+                _buildDegreeLabel('210', 210),
+                _buildDegreeLabel('240', 240),
+                _buildDegreeLabel('300', 300),
+                _buildDegreeLabel('330', 330),
+
+                // Qibla (Kaaba) Green Marker on the rotating ring
+                Transform.rotate(
+                  angle: qiblaAngle * math.pi / 180.0,
+                  child: Align(
+                    alignment: Alignment.topCenter,
+                    child: Container(
+                      margin: const EdgeInsets.only(top: 14),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const Icon(
+                            Icons.place,
+                            color: Colors.greenAccent,
+                            size: 26,
+                          ),
+                          const SizedBox(height: 1),
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
+                            decoration: BoxDecoration(
+                              color: Colors.greenAccent.withOpacity(0.2),
+                              borderRadius: BorderRadius.circular(4),
+                            ),
+                            child: const Text(
+                              'KIBLA',
+                              style: TextStyle(
+                                fontSize: 7,
+                                fontWeight: FontWeight.bold,
+                                color: Colors.greenAccent,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+
+        // Center level indicator crosshair
+        Center(
+          child: Container(
+            width: 14,
+            height: 14,
+            decoration: BoxDecoration(
+              color: AppTheme.background,
+              shape: BoxShape.circle,
+              border: Border.all(color: AppTheme.border, width: 2),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  // Cardinal direction labels (N, E, S, W)
+  Widget _buildCardinalLabel(String label, double angle, Color color, {bool isBold = false}) {
+    return Transform.rotate(
+      angle: angle * math.pi / 180.0,
+      child: Align(
+        alignment: Alignment.topCenter,
+        child: Padding(
+          padding: const EdgeInsets.only(top: 18.0),
+          child: Text(
+            label,
+            style: TextStyle(
+              fontSize: 15,
+              fontWeight: isBold ? FontWeight.bold : FontWeight.normal,
+              color: color,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  // Degree labels inside the dial (30, 60, etc.)
+  Widget _buildDegreeLabel(String label, double angle) {
+    return Transform.rotate(
+      angle: angle * math.pi / 180.0,
+      child: Align(
+        alignment: Alignment.topCenter,
+        child: Padding(
+          padding: const EdgeInsets.only(top: 34.0),
+          child: Text(
+            label,
+            style: TextStyle(
+              fontSize: 9,
+              color: AppTheme.textSecondary.withOpacity(0.6),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  // Facing Qibla Status Bar Indicator
+  Widget _buildAlignmentStatusRow(double heading, double qiblaAngle) {
+    // Check difference in angle (normalized -180 to 180)
+    double diff = ((heading - qiblaAngle + 180) % 360) - 180;
+    bool isAligned = diff.abs() < 2.5;
+
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 16),
+      decoration: BoxDecoration(
+        color: isAligned ? Colors.greenAccent.withOpacity(0.12) : AppTheme.surface,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(
+          color: isAligned ? Colors.greenAccent.withOpacity(0.4) : AppTheme.border,
+          width: 1.5,
+        ),
+      ),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Icon(
+            isAligned ? Icons.verified : Icons.sync,
+            color: isAligned ? Colors.greenAccent : AppTheme.textSecondary,
+            size: 20,
+          ),
+          const SizedBox(width: 8),
+          Text(
+            isAligned ? 'FACING KIBLA (MECCA)' : 'ROTATE PHONE TO ALIGN GREEN ARROW',
+            style: TextStyle(
+              fontSize: 11,
+              fontWeight: FontWeight.bold,
+              letterSpacing: 1.1,
+              color: isAligned ? Colors.greenAccent : AppTheme.textSecondary,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  String _getCardinalDirection(double heading) {
+    const directions = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW', 'N'];
+    int index = ((heading + 22.5) % 360) ~/ 45;
+    return directions[index];
   }
 }
