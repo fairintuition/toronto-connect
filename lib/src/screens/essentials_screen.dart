@@ -680,21 +680,21 @@ class _EssentialsScreenState extends State<EssentialsScreen> with SingleTickerPr
           unselectedLabelColor: AppTheme.textSecondary,
           labelStyle: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
           tabs: const [
-            Tab(text: 'Qibla Compass', icon: Icon(Icons.explore)),
             Tab(text: 'Medicine', icon: Icon(Icons.local_pharmacy)),
             Tab(text: 'Groceries', icon: Icon(Icons.shopping_basket)),
             Tab(text: 'Malls & Costco', icon: Icon(Icons.shopping_bag)),
             Tab(text: 'Emergency', icon: Icon(Icons.phone_in_talk)),
+            Tab(text: 'Qibla Compass', icon: Icon(Icons.explore)),
           ],
         ),
       ),
       body: Column(
         children: [
-          // Filter out Qibla and Emergency from showing the search query box
+          // Filter out Emergency and Qibla from showing the search query box
           ValueListenableBuilder<int>(
             valueListenable: ValueNotifier<int>(_tabController.index),
             builder: (context, val, _) {
-              if (_tabController.index == 0 || _tabController.index == 4) {
+              if (_tabController.index == 3 || _tabController.index == 4) {
                 return const SizedBox.shrink();
               }
               return Padding(
@@ -719,7 +719,7 @@ class _EssentialsScreenState extends State<EssentialsScreen> with SingleTickerPr
               );
             },
           ),
-          if (_tabController.index == 1 || _tabController.index == 2 || _tabController.index == 3)
+          if (_tabController.index == 0 || _tabController.index == 1 || _tabController.index == 2)
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
               child: Row(
@@ -757,11 +757,11 @@ class _EssentialsScreenState extends State<EssentialsScreen> with SingleTickerPr
             child: TabBarView(
               controller: _tabController,
               children: [
-                _buildQiblaCompass(activeColor),
                 _buildCategoryList('medicine'),
                 _buildCategoryList('grocery'),
                 _buildCategoryList('shopping'),
                 _buildEmergencyView(),
+                _buildQiblaCompass(activeColor),
               ],
             ),
           ),
