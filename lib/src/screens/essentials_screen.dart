@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:geolocator/geolocator.dart';
@@ -50,6 +51,8 @@ class _EssentialsScreenState extends State<EssentialsScreen> with SingleTickerPr
   LocationPermission? _permissionStatus;
   StreamSubscription<CompassEvent>? _compassSubscription;
   double? _deviceHeading;
+  bool _wasNorthAligned = false;
+  bool _wasQiblaAligned = false;
 
   // Baseline GTA data lists
   final List<EssentialLocation> _locations = [
@@ -1231,6 +1234,25 @@ class _EssentialsScreenState extends State<EssentialsScreen> with SingleTickerPr
     // Check difference in angle (normalized -180 to 180)
     double diff = ((heading - qiblaAngle + 180) % 360) - 180;
     bool isAligned = diff.abs() < 2.5;
+
+    // Check North alignment
+    double northDiff = ((heading + 180) % 360) - 180;
+    bool isNorthAligned = northDiff.abs() < 2.5;
+
+    // Trigger haptic feedback on edge triggers
+    if (isAligned && !_wasQiblaAligned) {
+      HapticFeedback.mediumImpact();
+    } else if (isNorthAligned && !_wasNorthAligned) {
+      HapticFeedback.lightImpact();
+    }
+
+    // Update trackers in a post-frame callback
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) {
+        _wasQiblaAligned = isAligned;
+        _wasNorthAligned = isNorthAligned;
+      }
+    });
 
     return Container(
       width: double.infinity,
