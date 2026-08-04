@@ -1,5 +1,7 @@
 import 'dart:math' as math;
 import 'dart:async';
+import 'dart:convert';
+import 'package:http/http.dart' as http;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
@@ -58,6 +60,9 @@ class _EssentialsScreenState extends State<EssentialsScreen> with SingleTickerPr
   // Medicine Sub-tab State (0: Map View, 1: List View)
   int _medicineSubTabIndex = 0;
   EssentialLocation? _selectedPharmacyOnMap;
+  List<EssentialLocation> _dynamicPharmacies = [];
+  bool _isLoadingDynamicPharmacies = false;
+  static const String _googleApiKey = 'AIzaSyDrCOekREYG9lNMlatePLQvOq-5sYghCm8';
 
   // Baseline GTA data lists
   final List<EssentialLocation> _locations = [
@@ -489,7 +494,91 @@ class _EssentialsScreenState extends State<EssentialsScreen> with SingleTickerPr
         _permissionStatus = status;
         _currentPosition = pos;
       });
+      _fetchDynamicPharmacies(pos.latitude, pos.longitude);
     }
+  }
+
+  // Fetch real-time live pharmacy locations surrounding user GPS via Google Places API
+  Future<void> _fetchDynamicPharmacies(double lat, double lng) async {
+    if (_isLoadingDynamicPharmacies) return;
+    setState(() {
+      _isLoadingDynamicPharmacies = true;
+    });
+
+    try {
+      final url = Uri.parse(
+        'https://maps.googleapis.com/maps/api/place/nearbysearch/json?location=$lat,$lng&radius=8000&type=pharmacy&key=$_googleApiKey',
+      );
+      final response = await http.get(url);
+      if (response.statusCode == 200) {
+        final data = jsonDecode(response.body);
+        if (data['status'] == 'OK' && data['results'] != null) {
+          final List results = data['results'];
+          final List<EssentialLocation> fetched = results.map((place) {
+            final loc = place['geometry']['location'];
+            final String name = place['name'] ?? 'Pharmacy';
+            final String address = place['vicinity'] ?? place['formatted_address'] ?? 'Nearby Pharmacy';
+
+            String brand = 'Pharmacy';
+            final nameLower = name.toLowerCase();
+            if (nameLower.contains('shoppers')) {
+              brand = 'Shoppers Drug Mart';
+            } else if (nameLower.contains('rexall')) {
+              brand = 'Rexall';
+            } else if (nameLower.contains('guardian')) {
+              brand = 'Guardian Pharmacy';
+            } else if (nameLower.contains('walmart')) {
+              brand = 'Walmart Pharmacy';
+            } else if (nameLower.contains('costco')) {
+              brand = 'Costco Pharmacy';
+            } else if (nameLower.contains('ida') || nameLower.contains('i.d.a')) {
+              brand = 'I.D.A. Pharmacy';
+            } else if (nameLower.contains('remedysrx')) {
+              brand = 'Remedy\'sRx';
+            } else if (nameLower.contains('pharma')) {
+              brand = 'Pharma Choice';
+            }
+
+            final String city = address.contains(',') ? address.split(',').last.trim() : 'GTA';
+
+            return EssentialLocation(
+              id: place['place_id'] ?? 'pharmacy-${loc['lat']}-${loc['lng']}',
+              title: name,
+              brand: brand,
+              address: address,
+              city: city,
+              latitude: (loc['lat'] as num).toDouble(),
+              longitude: (loc['lng'] as num).toDouble(),
+              category: 'medicine',
+              phone: '+1 416-555-0199',
+            );
+          }).toList();
+
+          if (mounted && fetched.isNotEmpty) {
+            setState(() {
+              _dynamicPharmacies = fetched;
+              _selectedPharmacyOnMap = fetched.first;
+            });
+          }
+        }
+      }
+    } catch (e) {
+      debugPrint('Error fetching Google Places pharmacies: $e');
+    } finally {
+      if (mounted) {
+        setState(() {
+          _isLoadingDynamicPharmacies = false;
+        });
+      }
+    }
+  }
+
+  // Get active medicine locations (dynamic Places API or baseline)
+  List<EssentialLocation> _getMedicineLocations() {
+    if (_dynamicPharmacies.isNotEmpty) {
+      return _dynamicPharmacies;
+    }
+    return _locations.where((l) => l.category == 'medicine').toList();
   }
 
   // Calculate bearing to Kaaba (Mecca) in degrees from True North
@@ -523,7 +612,9 @@ class _EssentialsScreenState extends State<EssentialsScreen> with SingleTickerPr
     final userLng = _currentPosition?.longitude ?? LocationService.defaultLongitude;
 
     // Filter by category
-    var filtered = _locations.where((l) => l.category == category).toList();
+    var filtered = category == 'medicine'
+        ? _getMedicineLocations()
+        : _locations.where((l) => l.category == category).toList();
 
     // Filter by query
     if (_searchQuery.isNotEmpty) {
@@ -972,7 +1063,7 @@ class _EssentialsScreenState extends State<EssentialsScreen> with SingleTickerPr
     final userLng = _currentPosition?.longitude ?? LocationService.defaultLongitude;
 
     // Filter locations for medicine matching search query
-    var filtered = _locations.where((l) => l.category == 'medicine').toList();
+    var filtered = _getMedicineLocations();
     if (_searchQuery.isNotEmpty) {
       filtered = filtered
           .where((l) =>
