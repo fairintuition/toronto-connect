@@ -1135,6 +1135,19 @@ class _EssentialsScreenState extends State<EssentialsScreen> with SingleTickerPr
       );
     }).toSet();
 
+    // Add User Current Location Marker Pin
+    markers.add(
+      Marker(
+        markerId: const MarkerId('user_current_location'),
+        position: LatLng(userLat, userLng),
+        icon: BitmapDescriptor.defaultMarkerWithHue(BitmapDescriptor.hueAzure),
+        infoWindow: const InfoWindow(
+          title: '📍 Your Current Location',
+          snippet: 'You are here',
+        ),
+      ),
+    );
+
     return Stack(
       children: [
         // Google Maps View with smooth gesture panning & zooming
