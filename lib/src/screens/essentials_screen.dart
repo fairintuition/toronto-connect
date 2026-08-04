@@ -498,69 +498,90 @@ class _EssentialsScreenState extends State<EssentialsScreen> with SingleTickerPr
     }
   }
 
-  // Fetch real-time live pharmacy locations surrounding user GPS via Google Places API
+  // Fetch real-time live pharmacy locations surrounding user GPS via Google Places API (Multi-Keyword Fusion)
   Future<void> _fetchDynamicPharmacies(double lat, double lng) async {
     if (_isLoadingDynamicPharmacies) return;
     setState(() {
       _isLoadingDynamicPharmacies = true;
     });
 
+    final List<String> urls = [
+      'https://maps.googleapis.com/maps/api/place/nearbysearch/json?location=$lat,$lng&radius=8000&type=pharmacy&key=$_googleApiKey',
+      'https://maps.googleapis.com/maps/api/place/nearbysearch/json?location=$lat,$lng&radius=8000&keyword=Shoppers+Drug+Mart&key=$_googleApiKey',
+      'https://maps.googleapis.com/maps/api/place/nearbysearch/json?location=$lat,$lng&radius=8000&keyword=Rexall+pharmacy&key=$_googleApiKey',
+    ];
+
+    final Map<String, EssentialLocation> uniqueMap = {};
+
     try {
-      final url = Uri.parse(
-        'https://maps.googleapis.com/maps/api/place/nearbysearch/json?location=$lat,$lng&radius=8000&type=pharmacy&key=$_googleApiKey',
-      );
-      final response = await http.get(url);
-      if (response.statusCode == 200) {
-        final data = jsonDecode(response.body);
-        if (data['status'] == 'OK' && data['results'] != null) {
-          final List results = data['results'];
-          final List<EssentialLocation> fetched = results.map((place) {
-            final loc = place['geometry']['location'];
-            final String name = place['name'] ?? 'Pharmacy';
-            final String address = place['vicinity'] ?? place['formatted_address'] ?? 'Nearby Pharmacy';
+      for (final urlStr in urls) {
+        final url = Uri.parse(urlStr);
+        final response = await http.get(url);
+        if (response.statusCode == 200) {
+          final data = jsonDecode(response.body);
+          if (data['status'] == 'OK' && data['results'] != null) {
+            final List results = data['results'];
+            for (final place in results) {
+              final String placeId = place['place_id'] ?? '';
+              if (placeId.isNotEmpty && !uniqueMap.containsKey(placeId)) {
+                final loc = place['geometry']['location'];
+                final String name = place['name'] ?? 'Pharmacy';
+                final String address = place['vicinity'] ?? place['formatted_address'] ?? 'Nearby Pharmacy';
 
-            String brand = 'Pharmacy';
-            final nameLower = name.toLowerCase();
-            if (nameLower.contains('shoppers')) {
-              brand = 'Shoppers Drug Mart';
-            } else if (nameLower.contains('rexall')) {
-              brand = 'Rexall';
-            } else if (nameLower.contains('guardian')) {
-              brand = 'Guardian Pharmacy';
-            } else if (nameLower.contains('walmart')) {
-              brand = 'Walmart Pharmacy';
-            } else if (nameLower.contains('costco')) {
-              brand = 'Costco Pharmacy';
-            } else if (nameLower.contains('ida') || nameLower.contains('i.d.a')) {
-              brand = 'I.D.A. Pharmacy';
-            } else if (nameLower.contains('remedysrx')) {
-              brand = 'Remedy\'sRx';
-            } else if (nameLower.contains('pharma')) {
-              brand = 'Pharma Choice';
+                String brand = 'Pharmacy';
+                final nameLower = name.toLowerCase();
+                if (nameLower.contains('shoppers')) {
+                  brand = 'Shoppers Drug Mart';
+                } else if (nameLower.contains('rexall')) {
+                  brand = 'Rexall';
+                } else if (nameLower.contains('guardian')) {
+                  brand = 'Guardian Pharmacy';
+                } else if (nameLower.contains('walmart')) {
+                  brand = 'Walmart Pharmacy';
+                } else if (nameLower.contains('costco')) {
+                  brand = 'Costco Pharmacy';
+                } else if (nameLower.contains('ida') || nameLower.contains('i.d.a')) {
+                  brand = 'I.D.A. Pharmacy';
+                } else if (nameLower.contains('remedysrx')) {
+                  brand = 'Remedy\'sRx';
+                } else if (nameLower.contains('pharma')) {
+                  brand = 'Pharma Choice';
+                }
+
+                final String city = address.contains(',') ? address.split(',').last.trim() : 'GTA';
+                final double plat = (loc['lat'] as num).toDouble();
+                final double plng = (loc['lng'] as num).toDouble();
+
+                uniqueMap[placeId] = EssentialLocation(
+                  id: placeId,
+                  title: name,
+                  brand: brand,
+                  address: address,
+                  city: city,
+                  latitude: plat,
+                  longitude: plng,
+                  category: 'medicine',
+                  phone: '+1 416-555-0199',
+                );
+              }
             }
-
-            final String city = address.contains(',') ? address.split(',').last.trim() : 'GTA';
-
-            return EssentialLocation(
-              id: place['place_id'] ?? 'pharmacy-${loc['lat']}-${loc['lng']}',
-              title: name,
-              brand: brand,
-              address: address,
-              city: city,
-              latitude: (loc['lat'] as num).toDouble(),
-              longitude: (loc['lng'] as num).toDouble(),
-              category: 'medicine',
-              phone: '+1 416-555-0199',
-            );
-          }).toList();
-
-          if (mounted && fetched.isNotEmpty) {
-            setState(() {
-              _dynamicPharmacies = fetched;
-              _selectedPharmacyOnMap = fetched.first;
-            });
           }
         }
+      }
+
+      final List<EssentialLocation> fetched = uniqueMap.values.toList();
+      // Sort strictly by distance from user lat/lng
+      fetched.sort((a, b) {
+        final distA = _locationService.calculateDistance(lat, lng, a.latitude, a.longitude);
+        final distB = _locationService.calculateDistance(lat, lng, b.latitude, b.longitude);
+        return distA.compareTo(distB);
+      });
+
+      if (mounted && fetched.isNotEmpty) {
+        setState(() {
+          _dynamicPharmacies = fetched;
+          _selectedPharmacyOnMap = fetched.first;
+        });
       }
     } catch (e) {
       debugPrint('Error fetching Google Places pharmacies: $e');
