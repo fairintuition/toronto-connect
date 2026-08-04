@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 import 'dart:async';
 import 'dart:convert';
+import 'dart:ui' as ui;
 import 'package:http/http.dart' as http;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
@@ -64,6 +65,7 @@ class _EssentialsScreenState extends State<EssentialsScreen> with SingleTickerPr
   EssentialLocation? _selectedPharmacyOnMap;
   List<EssentialLocation> _dynamicPharmacies = [];
   bool _isLoadingDynamicPharmacies = false;
+  BitmapDescriptor? _customUserLocationIcon;
   static const String _googleApiKey = 'AIzaSyDrCOekREYG9lNMlatePLQvOq-5sYghCm8';
 
   // Baseline GTA data lists
@@ -465,6 +467,7 @@ class _EssentialsScreenState extends State<EssentialsScreen> with SingleTickerPr
     });
     _resolveLocation();
     _initCompass();
+    _initUserLocationIcon();
   }
 
   @override
@@ -485,6 +488,49 @@ class _EssentialsScreenState extends State<EssentialsScreen> with SingleTickerPr
       });
     } catch (e) {
       debugPrint("Compass sensor error: $e");
+    }
+  }
+
+  // Paint custom blue location pulse dot icon for user GPS position
+  Future<void> _initUserLocationIcon() async {
+    try {
+      final ui.PictureRecorder pictureRecorder = ui.PictureRecorder();
+      final Canvas canvas = Canvas(pictureRecorder);
+      const double size = 72.0;
+
+      // Outer translucent blue pulse aura
+      final Paint auraPaint = Paint()
+        ..color = const Color(0x401E88E5)
+        ..style = PaintingStyle.fill;
+      canvas.drawCircle(const Offset(size / 2, size / 2), 34.0, auraPaint);
+
+      // White ring border
+      final Paint whiteRingPaint = Paint()
+        ..color = Colors.white
+        ..style = PaintingStyle.fill;
+      canvas.drawCircle(const Offset(size / 2, size / 2), 22.0, whiteRingPaint);
+
+      // Inner vivid blue core dot (User location GPS dot)
+      final Paint blueCorePaint = Paint()
+        ..color = const Color(0xFF007AFF)
+        ..style = PaintingStyle.fill;
+      canvas.drawCircle(const Offset(size / 2, size / 2), 15.0, blueCorePaint);
+
+      // Center white micro dot
+      final Paint centerDotPaint = Paint()
+        ..color = Colors.white
+        ..style = PaintingStyle.fill;
+      canvas.drawCircle(const Offset(size / 2, size / 2), 5.0, centerDotPaint);
+
+      final ui.Image image = await pictureRecorder.endRecording().toImage(size.toInt(), size.toInt());
+      final ByteData? byteData = await image.toByteData(format: ui.ImageByteFormat.png);
+      if (byteData != null && mounted) {
+        setState(() {
+          _customUserLocationIcon = BitmapDescriptor.fromBytes(byteData.buffer.asUint8List());
+        });
+      }
+    } catch (e) {
+      debugPrint('Error creating custom user location icon: $e');
     }
   }
 
@@ -1135,12 +1181,12 @@ class _EssentialsScreenState extends State<EssentialsScreen> with SingleTickerPr
       );
     }).toSet();
 
-    // Add User Current Location Marker Pin
+    // Add User Current Location Custom Pulse Dot Marker Pin
     markers.add(
       Marker(
         markerId: const MarkerId('user_current_location'),
         position: LatLng(userLat, userLng),
-        icon: BitmapDescriptor.defaultMarkerWithHue(BitmapDescriptor.hueAzure),
+        icon: _customUserLocationIcon ?? BitmapDescriptor.defaultMarkerWithHue(BitmapDescriptor.hueAzure),
         infoWindow: const InfoWindow(
           title: '📍 Your Current Location',
           snippet: 'You are here',
