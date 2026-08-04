@@ -2,6 +2,8 @@ import 'dart:math' as math;
 import 'dart:async';
 import 'dart:convert';
 import 'package:http/http.dart' as http;
+import 'package:flutter/foundation.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
@@ -739,7 +741,7 @@ class _EssentialsScreenState extends State<EssentialsScreen> with SingleTickerPr
                     ),
                     IconButton(
                       icon: const Icon(Icons.directions, color: AppTheme.secondary),
-                      onPressed: () => _openMaps(loc.latitude, loc.longitude),
+                      onPressed: () => _openDirections('${loc.title}, ${loc.address}, ${loc.city}'),
                     ),
                   ],
                 ),
@@ -751,13 +753,14 @@ class _EssentialsScreenState extends State<EssentialsScreen> with SingleTickerPr
     );
   }
 
-  // Launch maps navigation to location
-  Future<void> _openMaps(double lat, double lng) async {
-    final url = Uri.parse('https://www.google.com/maps/search/?api=1&query=$lat,$lng');
+  // Launch Google Maps directions using address/destination query (matching Events & Home screens)
+  Future<void> _openDirections(String destination) async {
+    final query = Uri.encodeComponent(destination);
+    final url = Uri.parse('https://www.google.com/maps/dir/?api=1&destination=$query');
     if (!await launchUrl(url, mode: LaunchMode.externalApplication)) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Could not open maps.')),
+          const SnackBar(content: Text('Could not open Google Maps directions.')),
         );
       }
     }
@@ -1103,9 +1106,9 @@ class _EssentialsScreenState extends State<EssentialsScreen> with SingleTickerPr
       );
     }
 
-    // Default selected pharmacy
-    if (_selectedPharmacyOnMap == null || !filtered.contains(_selectedPharmacyOnMap)) {
-      _selectedPharmacyOnMap = filtered.first;
+    // Reset selected pharmacy if it is no longer in filtered results
+    if (_selectedPharmacyOnMap != null && !filtered.contains(_selectedPharmacyOnMap)) {
+      _selectedPharmacyOnMap = null;
     }
 
     final Set<Marker> markers = filtered.map((loc) {
@@ -1130,7 +1133,7 @@ class _EssentialsScreenState extends State<EssentialsScreen> with SingleTickerPr
 
     return Stack(
       children: [
-        // Google Maps View
+        // Google Maps View with smooth gesture panning & zooming
         GoogleMap(
           initialCameraPosition: CameraPosition(
             target: LatLng(_selectedPharmacyOnMap?.latitude ?? userLat, _selectedPharmacyOnMap?.longitude ?? userLng),
@@ -1139,11 +1142,14 @@ class _EssentialsScreenState extends State<EssentialsScreen> with SingleTickerPr
           markers: markers,
           myLocationEnabled: true,
           myLocationButtonEnabled: true,
-          zoomControlsEnabled: false,
+          zoomControlsEnabled: true,
           mapToolbarEnabled: false,
+          gestureRecognizers: <Factory<OneSequenceGestureRecognizer>>{
+            Factory<OneSequenceGestureRecognizer>(() => EagerGestureRecognizer()),
+          },
         ),
 
-        // Selected Pharmacy Card Sheet at bottom of map
+        // Selected Pharmacy Card Sheet at bottom of map (only when a marker is tapped)
         if (_selectedPharmacyOnMap != null)
           Positioned(
             left: 16,
@@ -1211,6 +1217,15 @@ class _EssentialsScreenState extends State<EssentialsScreen> with SingleTickerPr
                     ],
                   ),
                 ),
+                IconButton(
+                  icon: const Icon(Icons.close, size: 18),
+                  color: AppTheme.textSecondary,
+                  onPressed: () {
+                    setState(() {
+                      _selectedPharmacyOnMap = null;
+                    });
+                  },
+                ),
               ],
             ),
             const SizedBox(height: 10),
@@ -1264,7 +1279,7 @@ class _EssentialsScreenState extends State<EssentialsScreen> with SingleTickerPr
                       padding: const EdgeInsets.symmetric(vertical: 10),
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                     ),
-                    onPressed: () => _openMaps(loc.latitude, loc.longitude),
+                    onPressed: () => _openDirections('${loc.title}, ${loc.address}, ${loc.city}'),
                   ),
                 ),
               ],
