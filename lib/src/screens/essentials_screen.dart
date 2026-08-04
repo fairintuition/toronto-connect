@@ -6,6 +6,7 @@ import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:flutter_compass/flutter_compass.dart';
+import 'package:google_maps_flutter/google_maps_flutter.dart';
 import '../services/location_service.dart';
 import '../services/weather_service.dart';
 import '../theme/app_theme.dart';
@@ -53,6 +54,10 @@ class _EssentialsScreenState extends State<EssentialsScreen> with SingleTickerPr
   double? _deviceHeading;
   bool _wasNorthAligned = false;
   bool _wasQiblaAligned = false;
+
+  // Medicine Sub-tab State (0: Map View, 1: List View)
+  int _medicineSubTabIndex = 0;
+  EssentialLocation? _selectedPharmacyOnMap;
 
   // Baseline GTA data lists
   final List<EssentialLocation> _locations = [
@@ -757,7 +762,7 @@ class _EssentialsScreenState extends State<EssentialsScreen> with SingleTickerPr
             child: TabBarView(
               controller: _tabController,
               children: [
-                _buildCategoryList('medicine'),
+                _buildMedicineView(activeColor),
                 _buildCategoryList('grocery'),
                 _buildCategoryList('shopping'),
                 _buildEmergencyView(),
@@ -856,15 +861,314 @@ class _EssentialsScreenState extends State<EssentialsScreen> with SingleTickerPr
     );
   }
 
+  // Render Medicine tab with 2 sub-tabs: Map View vs List View
+  Widget _buildMedicineView(Color activeColor) {
+    return Column(
+      children: [
+        // Sub-tabs Toggle Header (Map View vs List View)
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+          child: Container(
+            padding: const EdgeInsets.all(4),
+            decoration: BoxDecoration(
+              color: AppTheme.surface,
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: AppTheme.border, width: 1),
+            ),
+            child: Row(
+              children: [
+                Expanded(
+                  child: GestureDetector(
+                    onTap: () {
+                      setState(() {
+                        _medicineSubTabIndex = 0;
+                      });
+                    },
+                    child: AnimatedContainer(
+                      duration: const Duration(milliseconds: 200),
+                      padding: const EdgeInsets.symmetric(vertical: 8),
+                      decoration: BoxDecoration(
+                        color: _medicineSubTabIndex == 0 ? activeColor.withOpacity(0.18) : Colors.transparent,
+                        borderRadius: BorderRadius.circular(8),
+                        border: _medicineSubTabIndex == 0 ? Border.all(color: activeColor, width: 1.5) : null,
+                      ),
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Icon(
+                            Icons.map_outlined,
+                            size: 18,
+                            color: _medicineSubTabIndex == 0 ? activeColor : AppTheme.textSecondary,
+                          ),
+                          const SizedBox(width: 6),
+                          Text(
+                            'Map View',
+                            style: TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.bold,
+                              color: _medicineSubTabIndex == 0 ? activeColor : AppTheme.textSecondary,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+                Expanded(
+                  child: GestureDetector(
+                    onTap: () {
+                      setState(() {
+                        _medicineSubTabIndex = 1;
+                      });
+                    },
+                    child: AnimatedContainer(
+                      duration: const Duration(milliseconds: 200),
+                      padding: const EdgeInsets.symmetric(vertical: 8),
+                      decoration: BoxDecoration(
+                        color: _medicineSubTabIndex == 1 ? activeColor.withOpacity(0.18) : Colors.transparent,
+                        borderRadius: BorderRadius.circular(8),
+                        border: _medicineSubTabIndex == 1 ? Border.all(color: activeColor, width: 1.5) : null,
+                      ),
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Icon(
+                            Icons.format_list_bulleted,
+                            size: 18,
+                            color: _medicineSubTabIndex == 1 ? activeColor : AppTheme.textSecondary,
+                          ),
+                          const SizedBox(width: 6),
+                          Text(
+                            'List View',
+                            style: TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.bold,
+                              color: _medicineSubTabIndex == 1 ? activeColor : AppTheme.textSecondary,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+
+        // Body Content (Map or List)
+        Expanded(
+          child: _medicineSubTabIndex == 0
+              ? _buildPharmacyMapView(activeColor)
+              : _buildCategoryList('medicine'),
+        ),
+      ],
+    );
+  }
+
+  // Interactive Pharmacy Map Sub-tab View
+  Widget _buildPharmacyMapView(Color activeColor) {
+    final userLat = _currentPosition?.latitude ?? LocationService.defaultLatitude;
+    final userLng = _currentPosition?.longitude ?? LocationService.defaultLongitude;
+
+    // Filter locations for medicine matching search query
+    var filtered = _locations.where((l) => l.category == 'medicine').toList();
+    if (_searchQuery.isNotEmpty) {
+      filtered = filtered
+          .where((l) =>
+              l.title.toLowerCase().contains(_searchQuery.toLowerCase()) ||
+              l.city.toLowerCase().contains(_searchQuery.toLowerCase()) ||
+              l.brand.toLowerCase().contains(_searchQuery.toLowerCase()))
+          .toList();
+    }
+
+    if (filtered.isEmpty) {
+      return Center(
+        child: Text(
+          'No pharmacies found matching search query.',
+          style: TextStyle(color: AppTheme.textSecondary),
+        ),
+      );
+    }
+
+    // Default selected pharmacy
+    if (_selectedPharmacyOnMap == null || !filtered.contains(_selectedPharmacyOnMap)) {
+      _selectedPharmacyOnMap = filtered.first;
+    }
+
+    final Set<Marker> markers = filtered.map((loc) {
+      final isSelected = _selectedPharmacyOnMap?.id == loc.id;
+      return Marker(
+        markerId: MarkerId(loc.id),
+        position: LatLng(loc.latitude, loc.longitude),
+        icon: isSelected
+            ? BitmapDescriptor.defaultMarkerWithHue(BitmapDescriptor.hueGreen)
+            : BitmapDescriptor.defaultMarkerWithHue(BitmapDescriptor.hueRed),
+        infoWindow: InfoWindow(
+          title: loc.title,
+          snippet: '${loc.brand} • ${loc.city}',
+        ),
+        onTap: () {
+          setState(() {
+            _selectedPharmacyOnMap = loc;
+          });
+        },
+      );
+    }).toSet();
+
+    return Stack(
+      children: [
+        // Google Maps View
+        GoogleMap(
+          initialCameraPosition: CameraPosition(
+            target: LatLng(_selectedPharmacyOnMap?.latitude ?? userLat, _selectedPharmacyOnMap?.longitude ?? userLng),
+            zoom: 12.0,
+          ),
+          markers: markers,
+          myLocationEnabled: true,
+          myLocationButtonEnabled: true,
+          zoomControlsEnabled: false,
+          mapToolbarEnabled: false,
+        ),
+
+        // Selected Pharmacy Card Sheet at bottom of map
+        if (_selectedPharmacyOnMap != null)
+          Positioned(
+            left: 16,
+            right: 16,
+            bottom: 16,
+            child: _buildPharmacyMapInfoCard(_selectedPharmacyOnMap!, userLat, userLng, activeColor),
+          ),
+      ],
+    );
+  }
+
+  // Selected Pharmacy Info Card on Map
+  Widget _buildPharmacyMapInfoCard(
+    EssentialLocation loc,
+    double userLat,
+    double userLng,
+    Color activeColor,
+  ) {
+    final distance = _locationService.calculateDistance(
+      userLat,
+      userLng,
+      loc.latitude,
+      loc.longitude,
+    );
+
+    return Card(
+      elevation: 8,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+      color: AppTheme.surface,
+      child: Padding(
+        padding: const EdgeInsets.all(16.0),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Container(
+                  padding: const EdgeInsets.all(8),
+                  decoration: BoxDecoration(
+                    color: activeColor.withOpacity(0.15),
+                    shape: BoxShape.circle,
+                  ),
+                  child: Icon(Icons.local_pharmacy, color: activeColor, size: 20),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        loc.title,
+                        style: Theme.of(context).textTheme.titleLarge?.copyWith(fontSize: 16),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                      Text(
+                        '${loc.brand} • ${loc.city}',
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: AppTheme.textSecondary,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 10),
+            Text(
+              loc.address,
+              style: Theme.of(context).textTheme.bodyMedium,
+            ),
+            const SizedBox(height: 8),
+            Row(
+              children: [
+                Icon(
+                  Icons.location_on_outlined,
+                  size: 14,
+                  color: activeColor,
+                ),
+                const SizedBox(width: 4),
+                Text(
+                  '${distance.toStringAsFixed(1)} km away',
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.bold,
+                    color: activeColor,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 12),
+            Row(
+              children: [
+                Expanded(
+                  child: OutlinedButton.icon(
+                    icon: const Icon(Icons.phone, size: 16),
+                    label: const Text('Call'),
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: AppTheme.textPrimary,
+                      side: const BorderSide(color: AppTheme.border),
+                      padding: const EdgeInsets.symmetric(vertical: 10),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                    ),
+                    onPressed: () => _callNumber(loc.phone),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: ElevatedButton.icon(
+                    icon: const Icon(Icons.directions, size: 16),
+                    label: const Text('Directions'),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: activeColor,
+                      foregroundColor: Colors.white,
+                      padding: const EdgeInsets.symmetric(vertical: 10),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                    ),
+                    onPressed: () => _openMaps(loc.latitude, loc.longitude),
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   // Render Interactive Qibla Compass Tab
   Widget _buildQiblaCompass(Color activeColor) {
     final qiblaAngle = _getQiblaAngle();
     final double heading = _deviceHeading ?? _userHeading;
     final userHeadingRad = heading * math.pi / 180.0;
     final qiblaAngleRad = qiblaAngle * math.pi / 180.0;
-
-    // Relative angle of Mecca from current phone simulated direction
-    final relativeAngleRad = qiblaAngleRad - userHeadingRad;
 
     final lat = _currentPosition?.latitude ?? LocationService.defaultLatitude;
     final lng = _currentPosition?.longitude ?? LocationService.defaultLongitude;
