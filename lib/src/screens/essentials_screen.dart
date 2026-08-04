@@ -686,66 +686,70 @@ class _EssentialsScreenState extends State<EssentialsScreen> with SingleTickerPr
 
         return Card(
           margin: const EdgeInsets.only(bottom: 12),
-          child: Padding(
-            padding: const EdgeInsets.all(16.0),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        loc.title,
-                        style: Theme.of(context).textTheme.titleLarge?.copyWith(fontSize: 16),
-                      ),
-                      const SizedBox(height: 4),
-                      Text(
-                        loc.address,
-                        style: Theme.of(context).textTheme.bodyMedium,
-                      ),
-                      Text(
-                        loc.city,
-                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                              fontWeight: FontWeight.w600,
-                              color: AppTheme.textSecondary,
-                            ),
-                      ),
-                      const SizedBox(height: 8),
-                      Row(
-                        children: [
-                          Icon(
-                            Icons.location_on_outlined,
-                            size: 14,
-                            color: Theme.of(context).primaryColor,
-                          ),
-                          const SizedBox(width: 4),
-                          Text(
-                            '${distance.toStringAsFixed(1)} km away',
-                            style: TextStyle(
-                              fontSize: 12,
-                              fontWeight: FontWeight.w600,
+          child: InkWell(
+            borderRadius: BorderRadius.circular(12),
+            onTap: () => _openDirections('${loc.title}, ${loc.address}, ${loc.city}'),
+            child: Padding(
+              padding: const EdgeInsets.all(16.0),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          loc.title,
+                          style: Theme.of(context).textTheme.titleLarge?.copyWith(fontSize: 16),
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          loc.address,
+                          style: Theme.of(context).textTheme.bodyMedium,
+                        ),
+                        Text(
+                          loc.city,
+                          style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                                fontWeight: FontWeight.w600,
+                                color: AppTheme.textSecondary,
+                              ),
+                        ),
+                        const SizedBox(height: 8),
+                        Row(
+                          children: [
+                            Icon(
+                              Icons.location_on_outlined,
+                              size: 14,
                               color: Theme.of(context).primaryColor,
                             ),
-                          ),
-                        ],
+                            const SizedBox(width: 4),
+                            Text(
+                              '${distance.toStringAsFixed(1)} km away',
+                              style: TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w600,
+                                color: Theme.of(context).primaryColor,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+                  Column(
+                    children: [
+                      IconButton(
+                        icon: const Icon(Icons.phone, color: Colors.green),
+                        onPressed: () => _callNumber(loc.phone),
+                      ),
+                      IconButton(
+                        icon: const Icon(Icons.directions, color: AppTheme.secondary),
+                        onPressed: () => _openDirections('${loc.title}, ${loc.address}, ${loc.city}'),
                       ),
                     ],
                   ),
-                ),
-                Column(
-                  children: [
-                    IconButton(
-                      icon: const Icon(Icons.phone, color: Colors.green),
-                      onPressed: () => _callNumber(loc.phone),
-                    ),
-                    IconButton(
-                      icon: const Icon(Icons.directions, color: AppTheme.secondary),
-                      onPressed: () => _openDirections('${loc.title}, ${loc.address}, ${loc.city}'),
-                    ),
-                  ],
-                ),
-              ],
+                ],
+              ),
             ),
           ),
         );
