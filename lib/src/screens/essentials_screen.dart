@@ -65,6 +65,13 @@ class _EssentialsScreenState extends State<EssentialsScreen> with SingleTickerPr
   EssentialLocation? _selectedPharmacyOnMap;
   List<EssentialLocation> _dynamicPharmacies = [];
   bool _isLoadingDynamicPharmacies = false;
+
+  // Grocery Sub-tab State (0: Map View, 1: List View)
+  int _grocerySubTabIndex = 0;
+  EssentialLocation? _selectedGroceryOnMap;
+  List<EssentialLocation> _dynamicGroceries = [];
+  bool _isLoadingDynamicGroceries = false;
+
   BitmapDescriptor? _customUserLocationIcon;
   static const String _googleApiKey = 'AIzaSyDrCOekREYG9lNMlatePLQvOq-5sYghCm8';
 
@@ -552,6 +559,7 @@ class _EssentialsScreenState extends State<EssentialsScreen> with SingleTickerPr
         _currentPosition = pos;
       });
       _fetchDynamicPharmacies(pos.latitude, pos.longitude);
+      _fetchDynamicGroceries(pos.latitude, pos.longitude);
     }
   }
 
@@ -659,6 +667,122 @@ class _EssentialsScreenState extends State<EssentialsScreen> with SingleTickerPr
     return _locations.where((l) => l.category == 'medicine').toList();
   }
 
+  // Fetch real-time live grocery store locations surrounding user GPS via Google Places API (Multi-Keyword Fusion)
+  Future<void> _fetchDynamicGroceries(double lat, double lng) async {
+    if (_isLoadingDynamicGroceries) return;
+    setState(() {
+      _isLoadingDynamicGroceries = true;
+    });
+
+    final List<String> urls = [
+      'https://maps.googleapis.com/maps/api/place/nearbysearch/json?location=$lat,$lng&radius=8000&type=supermarket&key=$_googleApiKey',
+      'https://maps.googleapis.com/maps/api/place/nearbysearch/json?location=$lat,$lng&radius=8000&type=grocery_or_supermarket&key=$_googleApiKey',
+      'https://maps.googleapis.com/maps/api/place/nearbysearch/json?location=$lat,$lng&radius=8000&keyword=FreshCo+No+Frills+Metro+Walmart+Loblaws+Food+Basics+Sobeys&key=$_googleApiKey',
+      'https://maps.googleapis.com/maps/api/place/nearbysearch/json?location=$lat,$lng&radius=8000&keyword=supermarket+grocery&key=$_googleApiKey',
+    ];
+
+    final Map<String, EssentialLocation> uniqueMap = {};
+
+    try {
+      for (final urlStr in urls) {
+        final url = Uri.parse(urlStr);
+        final response = await http.get(url);
+        if (response.statusCode == 200) {
+          final data = jsonDecode(response.body);
+          if (data['status'] == 'OK' && data['results'] != null) {
+            final List results = data['results'];
+            for (final place in results) {
+              final String placeId = place['place_id'] ?? '';
+              if (placeId.isNotEmpty && !uniqueMap.containsKey(placeId)) {
+                final loc = place['geometry']['location'];
+                final String name = place['name'] ?? 'Grocery Store';
+                final String address = place['vicinity'] ?? place['formatted_address'] ?? 'Nearby Grocery';
+
+                String brand = 'Supermarket';
+                final nameLower = name.toLowerCase();
+                if (nameLower.contains('freshco') || nameLower.contains('fresh co')) {
+                  brand = 'FreshCo';
+                } else if (nameLower.contains('no frills') || nameLower.contains('nofrills')) {
+                  brand = 'No Frills';
+                } else if (nameLower.contains('metro')) {
+                  brand = 'Metro';
+                } else if (nameLower.contains('loblaw')) {
+                  brand = 'Loblaws';
+                } else if (nameLower.contains('food basics')) {
+                  brand = 'Food Basics';
+                } else if (nameLower.contains('sobeys')) {
+                  brand = 'Sobeys';
+                } else if (nameLower.contains('walmart')) {
+                  brand = 'Walmart Supercentre';
+                } else if (nameLower.contains('costco')) {
+                  brand = 'Costco Wholesale';
+                } else if (nameLower.contains('t&t') || nameLower.contains('t & t')) {
+                  brand = 'T&T Supermarket';
+                } else if (nameLower.contains('nations')) {
+                  brand = 'Nations Fresh Foods';
+                } else if (nameLower.contains('al-premium') || nameLower.contains('al premium')) {
+                  brand = 'Al-Premium Supermarket';
+                } else if (nameLower.contains('farm boy')) {
+                  brand = 'Farm Boy';
+                } else if (nameLower.contains('longo')) {
+                  brand = 'Longo\'s';
+                } else if (nameLower.contains('valumart') || nameLower.contains('valu-mart')) {
+                  brand = 'Valu-mart';
+                }
+
+                final String city = address.contains(',') ? address.split(',').last.trim() : 'GTA';
+                final double plat = (loc['lat'] as num).toDouble();
+                final double plng = (loc['lng'] as num).toDouble();
+
+                uniqueMap[placeId] = EssentialLocation(
+                  id: placeId,
+                  title: name,
+                  brand: brand,
+                  address: address,
+                  city: city,
+                  latitude: plat,
+                  longitude: plng,
+                  category: 'grocery',
+                  phone: '+1 416-555-0188',
+                );
+              }
+            }
+          }
+        }
+      }
+
+      final List<EssentialLocation> fetched = uniqueMap.values.toList();
+      // Sort strictly by distance from user lat/lng
+      fetched.sort((a, b) {
+        final distA = _locationService.calculateDistance(lat, lng, a.latitude, a.longitude);
+        final distB = _locationService.calculateDistance(lat, lng, b.latitude, b.longitude);
+        return distA.compareTo(distB);
+      });
+
+      if (mounted && fetched.isNotEmpty) {
+        setState(() {
+          _dynamicGroceries = fetched;
+        });
+      }
+    } catch (e) {
+      debugPrint('Error fetching Google Places groceries: $e');
+    } finally {
+      if (mounted) {
+        setState(() {
+          _isLoadingDynamicGroceries = false;
+        });
+      }
+    }
+  }
+
+  // Get active grocery locations (dynamic Places API or baseline)
+  List<EssentialLocation> _getGroceryLocations() {
+    if (_dynamicGroceries.isNotEmpty) {
+      return _dynamicGroceries;
+    }
+    return _locations.where((l) => l.category == 'grocery').toList();
+  }
+
   // Calculate bearing to Kaaba (Mecca) in degrees from True North
   double _getQiblaAngle() {
     final lat = _currentPosition?.latitude ?? LocationService.defaultLatitude;
@@ -692,7 +816,9 @@ class _EssentialsScreenState extends State<EssentialsScreen> with SingleTickerPr
     // Filter by category
     var filtered = category == 'medicine'
         ? _getMedicineLocations()
-        : _locations.where((l) => l.category == category).toList();
+        : category == 'grocery'
+            ? _getGroceryLocations()
+            : _locations.where((l) => l.category == category).toList();
 
     // Filter by query
     if (_searchQuery.isNotEmpty) {
@@ -937,7 +1063,7 @@ class _EssentialsScreenState extends State<EssentialsScreen> with SingleTickerPr
               controller: _tabController,
               children: [
                 _buildMedicineView(activeColor),
-                _buildCategoryList('grocery'),
+                _buildGroceryView(activeColor),
                 _buildCategoryList('shopping'),
                 _buildEmergencyView(),
                 _buildQiblaCompass(activeColor),
@@ -1362,7 +1488,332 @@ class _EssentialsScreenState extends State<EssentialsScreen> with SingleTickerPr
     );
   }
 
-  // Render Interactive Qibla Compass Tab
+  // Render Grocery tab with 2 sub-tabs: Map View vs List View
+  Widget _buildGroceryView(Color activeColor) {
+    return Column(
+      children: [
+        // Sub-tabs Toggle Header (Map View vs List View)
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+          child: Container(
+            padding: const EdgeInsets.all(4),
+            decoration: BoxDecoration(
+              color: AppTheme.surface,
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: AppTheme.border, width: 1),
+            ),
+            child: Row(
+              children: [
+                Expanded(
+                  child: GestureDetector(
+                    onTap: () {
+                      setState(() {
+                        _grocerySubTabIndex = 0;
+                      });
+                    },
+                    child: AnimatedContainer(
+                      duration: const Duration(milliseconds: 200),
+                      padding: const EdgeInsets.symmetric(vertical: 8),
+                      decoration: BoxDecoration(
+                        color: _grocerySubTabIndex == 0 ? activeColor.withOpacity(0.18) : Colors.transparent,
+                        borderRadius: BorderRadius.circular(8),
+                        border: _grocerySubTabIndex == 0 ? Border.all(color: activeColor, width: 1.5) : null,
+                      ),
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Icon(
+                            Icons.map_outlined,
+                            size: 18,
+                            color: _grocerySubTabIndex == 0 ? activeColor : AppTheme.textSecondary,
+                          ),
+                          const SizedBox(width: 6),
+                          Text(
+                            'Map View',
+                            style: TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.bold,
+                              color: _grocerySubTabIndex == 0 ? activeColor : AppTheme.textSecondary,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+                Expanded(
+                  child: GestureDetector(
+                    onTap: () {
+                      setState(() {
+                        _grocerySubTabIndex = 1;
+                      });
+                    },
+                    child: AnimatedContainer(
+                      duration: const Duration(milliseconds: 200),
+                      padding: const EdgeInsets.symmetric(vertical: 8),
+                      decoration: BoxDecoration(
+                        color: _grocerySubTabIndex == 1 ? activeColor.withOpacity(0.18) : Colors.transparent,
+                        borderRadius: BorderRadius.circular(8),
+                        border: _grocerySubTabIndex == 1 ? Border.all(color: activeColor, width: 1.5) : null,
+                      ),
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Icon(
+                            Icons.format_list_bulleted,
+                            size: 18,
+                            color: _grocerySubTabIndex == 1 ? activeColor : AppTheme.textSecondary,
+                          ),
+                          const SizedBox(width: 6),
+                          Text(
+                            'List View',
+                            style: TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.bold,
+                              color: _grocerySubTabIndex == 1 ? activeColor : AppTheme.textSecondary,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+
+        // Body Content (Map or List)
+        Expanded(
+          child: _grocerySubTabIndex == 0
+              ? _buildGroceryMapView(activeColor)
+              : _buildCategoryList('grocery'),
+        ),
+      ],
+    );
+  }
+
+  // Interactive Grocery Map Sub-tab View
+  Widget _buildGroceryMapView(Color activeColor) {
+    final userLat = _currentPosition?.latitude ?? LocationService.defaultLatitude;
+    final userLng = _currentPosition?.longitude ?? LocationService.defaultLongitude;
+
+    // Filter locations for groceries matching search query
+    var filtered = _getGroceryLocations();
+    if (_searchQuery.isNotEmpty) {
+      filtered = filtered
+          .where((l) =>
+              l.title.toLowerCase().contains(_searchQuery.toLowerCase()) ||
+              l.city.toLowerCase().contains(_searchQuery.toLowerCase()) ||
+              l.brand.toLowerCase().contains(_searchQuery.toLowerCase()))
+          .toList();
+    }
+
+    if (filtered.isEmpty) {
+      return Center(
+        child: Text(
+          'No grocery stores found matching search query.',
+          style: TextStyle(color: AppTheme.textSecondary),
+        ),
+      );
+    }
+
+    // Reset selected grocery if it is no longer in filtered results
+    if (_selectedGroceryOnMap != null && !filtered.contains(_selectedGroceryOnMap)) {
+      _selectedGroceryOnMap = null;
+    }
+
+    final Set<Marker> markers = filtered.map((loc) {
+      final isSelected = _selectedGroceryOnMap?.id == loc.id;
+      return Marker(
+        markerId: MarkerId(loc.id),
+        position: LatLng(loc.latitude, loc.longitude),
+        icon: isSelected
+            ? BitmapDescriptor.defaultMarkerWithHue(BitmapDescriptor.hueGreen)
+            : BitmapDescriptor.defaultMarkerWithHue(BitmapDescriptor.hueOrange),
+        infoWindow: InfoWindow(
+          title: loc.title,
+          snippet: '${loc.brand} • ${loc.city}',
+        ),
+        onTap: () {
+          setState(() {
+            _selectedGroceryOnMap = loc;
+          });
+        },
+      );
+    }).toSet();
+
+    // Add User Current Location Custom Pulse Dot Marker Pin
+    markers.add(
+      Marker(
+        markerId: const MarkerId('user_current_location'),
+        position: LatLng(userLat, userLng),
+        icon: _customUserLocationIcon ?? BitmapDescriptor.defaultMarkerWithHue(BitmapDescriptor.hueAzure),
+        infoWindow: const InfoWindow(
+          title: '📍 Your Current Location',
+          snippet: 'You are here',
+        ),
+      ),
+    );
+
+    return Stack(
+      children: [
+        // Google Maps View with smooth gesture panning & zooming
+        GoogleMap(
+          initialCameraPosition: CameraPosition(
+            target: LatLng(_selectedGroceryOnMap?.latitude ?? userLat, _selectedGroceryOnMap?.longitude ?? userLng),
+            zoom: 12.0,
+          ),
+          markers: markers,
+          myLocationEnabled: true,
+          myLocationButtonEnabled: true,
+          zoomControlsEnabled: true,
+          mapToolbarEnabled: false,
+          gestureRecognizers: <Factory<OneSequenceGestureRecognizer>>{
+            Factory<OneSequenceGestureRecognizer>(() => EagerGestureRecognizer()),
+          },
+        ),
+
+        // Selected Grocery Card Sheet at bottom of map (only when a marker is tapped)
+        if (_selectedGroceryOnMap != null)
+          Positioned(
+            left: 16,
+            right: 16,
+            bottom: 16,
+            child: _buildGroceryMapInfoCard(_selectedGroceryOnMap!, userLat, userLng, activeColor),
+          ),
+      ],
+    );
+  }
+
+  // Selected Grocery Info Card on Map
+  Widget _buildGroceryMapInfoCard(
+    EssentialLocation loc,
+    double userLat,
+    double userLng,
+    Color activeColor,
+  ) {
+    final distance = _locationService.calculateDistance(
+      userLat,
+      userLng,
+      loc.latitude,
+      loc.longitude,
+    );
+
+    return Card(
+      elevation: 8,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+      color: AppTheme.surface,
+      child: Padding(
+        padding: const EdgeInsets.all(16.0),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Container(
+                  padding: const EdgeInsets.all(8),
+                  decoration: BoxDecoration(
+                    color: activeColor.withOpacity(0.15),
+                    shape: BoxShape.circle,
+                  ),
+                  child: Icon(Icons.shopping_cart_outlined, color: activeColor, size: 20),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        loc.title,
+                        style: Theme.of(context).textTheme.titleLarge?.copyWith(fontSize: 16),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                      Text(
+                        '${loc.brand} • ${loc.city}',
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: AppTheme.textSecondary,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                IconButton(
+                  icon: const Icon(Icons.close, size: 18),
+                  color: AppTheme.textSecondary,
+                  onPressed: () {
+                    setState(() {
+                      _selectedGroceryOnMap = null;
+                    });
+                  },
+                ),
+              ],
+            ),
+            const SizedBox(height: 10),
+            Text(
+              loc.address,
+              style: Theme.of(context).textTheme.bodyMedium,
+            ),
+            const SizedBox(height: 8),
+            Row(
+              children: [
+                Icon(
+                  Icons.location_on_outlined,
+                  size: 14,
+                  color: activeColor,
+                ),
+                const SizedBox(width: 4),
+                Text(
+                  '${distance.toStringAsFixed(1)} km away',
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.bold,
+                    color: activeColor,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 12),
+            Row(
+              children: [
+                Expanded(
+                  child: OutlinedButton.icon(
+                    icon: const Icon(Icons.phone, size: 16),
+                    label: const Text('Call'),
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: AppTheme.textPrimary,
+                      side: const BorderSide(color: AppTheme.border),
+                      padding: const EdgeInsets.symmetric(vertical: 10),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                    ),
+                    onPressed: () => _callNumber(loc.phone),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: ElevatedButton.icon(
+                    icon: const Icon(Icons.directions, size: 16),
+                    label: const Text('Directions'),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: activeColor,
+                      foregroundColor: Colors.white,
+                      padding: const EdgeInsets.symmetric(vertical: 10),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                    ),
+                    onPressed: () => _openDirections('${loc.title}, ${loc.address}, ${loc.city}'),
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
   Widget _buildQiblaCompass(Color activeColor) {
     final qiblaAngle = _getQiblaAngle();
     final double heading = _deviceHeading ?? _userHeading;
