@@ -491,36 +491,45 @@ class _EssentialsScreenState extends State<EssentialsScreen> with SingleTickerPr
     }
   }
 
-  // Paint custom blue location pulse dot icon for user GPS position
+  // Paint large, highly-visible custom blue location pulse icon with white navigation arrow for user GPS position
   Future<void> _initUserLocationIcon() async {
     try {
       final ui.PictureRecorder pictureRecorder = ui.PictureRecorder();
       final Canvas canvas = Canvas(pictureRecorder);
-      const double size = 72.0;
+      const double size = 150.0; // Large 150x150 resolution for maximum visibility
 
-      // Outer translucent blue pulse aura
+      // 1. Large translucent glowing pulse halo
       final Paint auraPaint = Paint()
-        ..color = const Color(0x401E88E5)
+        ..color = const Color(0x55007AFF)
         ..style = PaintingStyle.fill;
-      canvas.drawCircle(const Offset(size / 2, size / 2), 34.0, auraPaint);
+      canvas.drawCircle(const Offset(size / 2, size / 2), 68.0, auraPaint);
 
-      // White ring border
+      // 2. Bold white outer border ring
       final Paint whiteRingPaint = Paint()
         ..color = Colors.white
         ..style = PaintingStyle.fill;
-      canvas.drawCircle(const Offset(size / 2, size / 2), 22.0, whiteRingPaint);
+      canvas.drawCircle(const Offset(size / 2, size / 2), 46.0, whiteRingPaint);
 
-      // Inner vivid blue core dot (User location GPS dot)
+      // 3. Vibrant Apple Blue Core Circle
       final Paint blueCorePaint = Paint()
         ..color = const Color(0xFF007AFF)
         ..style = PaintingStyle.fill;
-      canvas.drawCircle(const Offset(size / 2, size / 2), 15.0, blueCorePaint);
+      canvas.drawCircle(const Offset(size / 2, size / 2), 36.0, blueCorePaint);
 
-      // Center white micro dot
-      final Paint centerDotPaint = Paint()
+      // 4. Center white location navigation arrow symbol (heading pointer)
+      final Path arrowPath = Path();
+      const double centerX = size / 2;
+      const double centerY = size / 2;
+      arrowPath.moveTo(centerX, centerY - 18.0); // Top tip
+      arrowPath.lineTo(centerX + 12.0, centerY + 14.0); // Bottom right
+      arrowPath.lineTo(centerX, centerY + 8.0); // Inner notch
+      arrowPath.lineTo(centerX - 12.0, centerY + 14.0); // Bottom left
+      arrowPath.close();
+
+      final Paint arrowPaint = Paint()
         ..color = Colors.white
         ..style = PaintingStyle.fill;
-      canvas.drawCircle(const Offset(size / 2, size / 2), 5.0, centerDotPaint);
+      canvas.drawPath(arrowPath, arrowPaint);
 
       final ui.Image image = await pictureRecorder.endRecording().toImage(size.toInt(), size.toInt());
       final ByteData? byteData = await image.toByteData(format: ui.ImageByteFormat.png);
